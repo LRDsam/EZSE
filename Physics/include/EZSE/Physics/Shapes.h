@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EZSE/Math/Aabb.h"
+#include "EZSE/Math/Quat.h"
 #include "EZSE/Math/Vec3.h"
 
 #include <variant>
@@ -15,11 +16,11 @@ struct Sphere {
     float radius = 0.0f;
 };
 
-// Along the axes: center and half its size on each axis, as DebugDraw::DrawBox. Rotated boxes
-// come when a level has walls at an angle.
+// Center and half its size on each of its own axes, which rotation turns around the center.
 struct Box {
     Vec3 center;
     Vec3 halfExtents;
+    Quat rotation; // length 1; the default lies along the axes of the world
 };
 
 // Any of the shapes; std::visit picks the code for the one it holds.

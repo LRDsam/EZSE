@@ -5,6 +5,7 @@
 #include "EZSE/Physics/SpatialHash.h"
 
 #include "EZSE/Math/Aabb.h"
+#include "EZSE/Math/Quat.h"
 #include "EZSE/Math/Vec3.h"
 
 #include <algorithm>
@@ -12,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <numbers>
 #include <optional>
 #include <random>
 #include <vector>
@@ -141,6 +143,94 @@ void TestRaycastBox() {
               NearlyEqual(insideHit->point, inside.origin) &&
               NearlyEqual(insideHit->normal, {-1.0f, 0.0f, 0.0f}),
           "RaycastBox: from inside, a hit at distance 0 with the normal against the ray");
+}
+
+const ezse::Vec3 c_up{0.0f, 1.0f, 0.0f};
+constexpr float c_quarterTurn = std::numbers::pi_v<float> / 2.0f;
+
+void TestRaycastRotatedBox() {
+    // A quarter turn around Y: along X in the world, the box reaches halfExtents.z.
+    const ezse::Box quarter{.center = {5.0f, 0.0f, 0.0f},
+                            .halfExtents = {3.0f, 1.0f, 0.5f},
+                            .rotation = ezse::AxisAngle(c_up, c_quarterTurn)};
+    const ezse::Ray alongX{.origin = {0.0f, 0.0f, 0.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    const std::optional<ezse::RaycastHit> hit = ezse::RaycastBox(alongX, 100.0f, quarter);
+    Check(hit && NearlyEqual(hit->distance, 4.5f) && NearlyEqual(hit->point, {4.5f, 0.0f, 0.0f}),
+          "RaycastBox: after a quarter turn, the ray meets another side of the box");
+    Check(hit && NearlyEqual(hit->normal, {-1.0f, 0.0f, 0.0f}),
+          "RaycastBox: after a quarter turn, the normal still points against the ray");
+    Check(!ezse::RaycastBox(alongX, 4.4f, quarter) &&
+              ezse::RaycastBox(alongX, 4.6f, quarter).has_value(),
+          "RaycastBox: maxDistance works the same for a rotated box");
+
+    // Turned by 45 degrees around Y: the ray meets a sloping side, beside the edge in front.
+    const ezse::Quat eighth = ezse::AxisAngle(c_up, c_quarterTurn / 2.0f);
+    const ezse::Box sloped{.center = {0.0f, 0.0f, -5.0f},
+                           .halfExtents = {1.0f, 1.0f, 1.0f},
+                           .rotation = eighth};
+    const ezse::Ray beside{.origin = {0.5f, 0.0f, 0.0f}, .direction = c_forward};
+    const std::optional<ezse::RaycastHit> slopedHit = ezse::RaycastBox(beside, 100.0f, sloped);
+    const float half = std::sqrt(0.5f);
+    Check(slopedHit && NearlyEqual(slopedHit->distance, 5.5f - std::sqrt(2.0f)) &&
+              NearlyEqual(slopedHit->normal, {half, 0.0f, half}),
+          "RaycastBox: on a sloping side, the distance and the normal follow the slope");
+
+    // A thin wall from (-7, -7) to (7, 7) in x and -z: most of the box around it is empty.
+    const ezse::Box wall{.center = {0.0f, 0.0f, 0.0f},
+                         .halfExtents = {10.0f, 1.5f, 0.1f},
+                         .rotation = eighth};
+    const ezse::Ray downOnWall{.origin = {5.0f, 10.0f, -5.0f}, .direction = -c_up};
+    const std::optional<ezse::RaycastHit> wallHit = ezse::RaycastBox(downOnWall, 100.0f, wall);
+    Check(wallHit && NearlyEqual(wallHit->distance, 8.5f) && NearlyEqual(wallHit->normal, c_up),
+          "RaycastBox: a rotated wall is hit where it really is");
+    const ezse::Ray downBesideWall{.origin = {5.0f, 10.0f, 5.0f}, .direction = -c_up};
+    Check(!ezse::RaycastBox(downBesideWall, 100.0f, wall),
+          "RaycastBox: a rotated wall is not hit in the empty space around it");
+
+    const ezse::Ray inside{.origin = {5.0f, 0.0f, -5.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    const std::optional<ezse::RaycastHit> insideHit = ezse::RaycastBox(inside, 100.0f, wall);
+    Check(insideHit && insideHit->distance == 0.0f &&
+              NearlyEqual(insideHit->point, inside.origin) &&
+              NearlyEqual(insideHit->normal, {-1.0f, 0.0f, 0.0f}),
+          "RaycastBox: from inside a rotated box, the hit is at the origin, in the world");
+
+    // Turning the ray and the box together must turn the hit with them, and change nothing else.
+    const ezse::Quat turn =
+        ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+    const ezse::Box straight{.center = {1.0f, 2.0f, -1.0f}, .halfExtents = {1.0f, 2.0f, 0.5f}};
+    const ezse::Box turned{.center = ezse::Rotate(turn, straight.center),
+                           .halfExtents = straight.halfExtents,
+                           .rotation = turn};
+    bool allSame = true;
+    int hitCount = 0;
+    int missCount = 0;
+    for (int x = -5; x <= 5; ++x) {
+        for (int y = -5; y <= 5; ++y) {
+            // From in front of the box towards a grid of points that is wider than the box.
+            const ezse::Vec3 origin{-3.0f, 1.0f, 4.0f};
+            const ezse::Vec3 target = straight.center + ezse::Vec3{static_cast<float>(x) * 0.47f,
+                                                                  static_cast<float>(y) * 0.73f,
+                                                                  0.0f};
+            const ezse::Ray ray{.origin = origin, .direction = ezse::Normalize(target - origin)};
+            const ezse::Ray turnedRay{.origin = ezse::Rotate(turn, ray.origin),
+                                      .direction = ezse::Rotate(turn, ray.direction)};
+            const auto expected = ezse::RaycastBox(ray, 100.0f, straight);
+            const auto actual = ezse::RaycastBox(turnedRay, 100.0f, turned);
+            if (expected.has_value() != actual.has_value()) {
+                allSame = false;
+            } else if (expected) {
+                ++hitCount;
+                allSame = allSame && NearlyEqual(actual->distance, expected->distance) &&
+                          NearlyEqual(actual->point, ezse::Rotate(turn, expected->point)) &&
+                          NearlyEqual(actual->normal, ezse::Rotate(turn, expected->normal));
+            } else {
+                ++missCount;
+            }
+        }
+    }
+    Check(allSame, "RaycastBox: turning 121 rays and the box together only turns the hits");
+    Check(hitCount > 20 && missCount > 20,
+          "RaycastBox: those rays are a mix of hits and misses");
 }
 
 using Ids = std::vector<std::uint32_t>;
@@ -494,6 +584,42 @@ void TestComputeBounds() {
         ezse::Box{.center = {1.0f, 2.0f, -3.0f}, .halfExtents = {1.0f, 2.0f, 3.0f}});
     Check(NearlyEqual(box.min, {0.0f, 0.0f, -6.0f}) && NearlyEqual(box.max, {2.0f, 4.0f, 0.0f}),
           "ComputeBounds: a box reaches its halfExtents on each axis");
+
+    const ezse::Aabb wall = ezse::ComputeBounds(
+        ezse::Box{.center = {1.0f, 2.0f, -3.0f},
+                  .halfExtents = {10.0f, 1.5f, 0.1f},
+                  .rotation = ezse::AxisAngle(c_up, c_quarterTurn / 2.0f)});
+    const float reach = 10.1f * std::sqrt(0.5f);
+    Check(NearlyEqual(wall.min, {1.0f - reach, 0.5f, -3.0f - reach}) &&
+              NearlyEqual(wall.max, {1.0f + reach, 3.5f, -3.0f + reach}),
+          "ComputeBounds: a box turned by 45 degrees reaches further on two axes");
+
+    // Turned on all axes: the bounds must be exactly those of the eight corners.
+    const ezse::Box turned{
+        .center = {1.0f, 2.0f, -3.0f},
+        .halfExtents = {3.0f, 0.5f, 1.2f},
+        .rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 2.3f)};
+    ezse::Aabb corners{.min = turned.center, .max = turned.center};
+    for (const float x : {-1.0f, 1.0f}) {
+        for (const float y : {-1.0f, 1.0f}) {
+            for (const float z : {-1.0f, 1.0f}) {
+                const ezse::Vec3 corner =
+                    turned.center +
+                    ezse::Rotate(turned.rotation, ezse::Vec3{x * turned.halfExtents.x,
+                                                             y * turned.halfExtents.y,
+                                                             z * turned.halfExtents.z});
+                corners.min = {std::min(corners.min.x, corner.x),
+                               std::min(corners.min.y, corner.y),
+                               std::min(corners.min.z, corner.z)};
+                corners.max = {std::max(corners.max.x, corner.x),
+                               std::max(corners.max.y, corner.y),
+                               std::max(corners.max.z, corner.z)};
+            }
+        }
+    }
+    const ezse::Aabb bounds = ezse::ComputeBounds(turned);
+    Check(NearlyEqual(bounds.min, corners.min) && NearlyEqual(bounds.max, corners.max),
+          "ComputeBounds: a box turned on all axes fits exactly around its corners");
 }
 
 void TestRaycastShape() {
@@ -571,6 +697,29 @@ void TestSceneRaycast() {
     const std::optional<ezse::RaycastHit> insideHit = around.Raycast(c_alongX, 0.0f);
     Check(insideHit && insideHit->entity == ezse::Entity{3} && insideHit->distance == 0.0f,
           "PhysicsScene: from inside a shape, a hit at distance 0 with its entity");
+}
+
+void TestSceneRotatedBox() {
+    // A thin wall, turned by 45 degrees. Near its end it lies in other cells than it would
+    // without the turn, so the scene only finds it there with the right bounds.
+    ezse::PhysicsScene scene(4.0f);
+    const ezse::Quat eighth = ezse::AxisAngle(c_up, c_quarterTurn / 2.0f);
+    const ezse::Box straight{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {10.0f, 1.5f, 0.1f}};
+    ezse::Box wall = straight;
+    wall.rotation = eighth;
+    const ezse::ShapeId id = scene.AddShape(ezse::Entity{1}, wall);
+
+    const ezse::Ray down{.origin = {6.0f, 10.0f, -6.0f}, .direction = -c_up};
+    const std::optional<ezse::RaycastHit> hit = scene.Raycast(down, 100.0f);
+    Check(hit && hit->entity == ezse::Entity{1} && NearlyEqual(hit->distance, 8.5f),
+          "PhysicsScene: the far end of a rotated wall is hit");
+
+    scene.SetShape(id, straight);
+    Check(!scene.Raycast(down, 100.0f),
+          "PhysicsScene: after turning the wall back with SetShape, it is gone from there");
+    scene.SetShape(id, wall);
+    Check(scene.Raycast(down, 100.0f).has_value(),
+          "PhysicsScene: after turning the wall again with SetShape, it is hit there");
 }
 
 void TestSceneFilter() {
@@ -663,7 +812,10 @@ void TestSceneAgainstLoop() {
         const float x = random(0.2f, 5.0f);
         const float y = random(0.2f, 5.0f);
         const float z = random(0.2f, 5.0f);
-        return ezse::Box{.center = center, .halfExtents = {x, y, z}};
+        const ezse::Vec3 axis = ezse::Normalize(randomPoint());
+        return ezse::Box{.center = center,
+                         .halfExtents = {x, y, z},
+                         .rotation = ezse::AxisAngle(axis, random(-3.0f, 3.0f))};
     };
 
     // Each shape has its own entity, so the entity of a hit says which shape it was.
@@ -746,6 +898,7 @@ void TestSceneAgainstLoop() {
 int main() {
     TestRaycastSphere();
     TestRaycastBox();
+    TestRaycastRotatedBox();
     TestSpatialHashQuery();
     TestSpatialHashManyCells();
     TestSpatialHashNegative();
@@ -760,6 +913,7 @@ int main() {
     TestComputeBounds();
     TestRaycastShape();
     TestSceneRaycast();
+    TestSceneRotatedBox();
     TestSceneFilter();
     TestSceneSetShape();
     TestSceneRemoveShape();

@@ -2,6 +2,7 @@
 
 #include "EZSE/Renderer/LineVertex.h"
 
+#include "EZSE/Math/Quat.h"
 #include "EZSE/Math/Vec3.h"
 
 #include <vector>
@@ -24,9 +25,12 @@ public:
     void DrawLine(const Vec3& from, const Vec3& to, const Vec3& color, float duration = 0.0f);
 
     // A box along the axes: 12 lines around center, reaching halfExtents from it on each axis
-    // (so the box is twice as large). Only along the axes for now.
+    // (so the box is twice as large).
     void DrawBox(const Vec3& center, const Vec3& halfExtents, const Vec3& color,
                  float duration = 0.0f);
+    // The same box, turned around its center by rotation, which must have length 1.
+    void DrawBox(const Vec3& center, const Vec3& halfExtents, const Quat& rotation,
+                 const Vec3& color, float duration = 0.0f);
 
     // A sphere as a wire model: three rings of c_sphereSegments pieces each, in the planes XY, XZ
     // and YZ through center.

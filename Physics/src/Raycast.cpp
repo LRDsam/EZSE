@@ -75,17 +75,26 @@ std::optional<RaycastHit> RaycastSphere(const Ray& ray, float maxDistance, const
 }
 
 std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Box& box) {
+    // The ray as the box sees it: there the box lies along the axes, with its center at 0. Turning
+    // keeps lengths, so distances along this ray are the same as along the one in the world.
+    const Quat toLocal = Conjugate(box.rotation);
+    const Ray localRay{.origin = Rotate(toLocal, ray.origin - box.center),
+                       .direction = Rotate(toLocal, ray.direction)};
+
     // The slab method: the ray is inside the box where it is inside all three slabs at once, from
     // the last slab it enters (tEnter) to the first it leaves (tExit). Starting at 0 and at
     // maxDistance keeps out what lies behind the ray or too far along it.
-    const Vec3 min = box.center - box.halfExtents;
-    const Vec3 max = box.center + box.halfExtents;
+    const Vec3 min = -box.halfExtents;
+    const Vec3 max = box.halfExtents;
     float tEnter = 0.0f;
     float tExit = maxDistance;
     int enterAxis = -1;
-    if (!ClipToSlab(ray.origin.x, ray.direction.x, min.x, max.x, 0, tEnter, tExit, enterAxis) ||
-        !ClipToSlab(ray.origin.y, ray.direction.y, min.y, max.y, 1, tEnter, tExit, enterAxis) ||
-        !ClipToSlab(ray.origin.z, ray.direction.z, min.z, max.z, 2, tEnter, tExit, enterAxis)) {
+    if (!ClipToSlab(localRay.origin.x, localRay.direction.x, min.x, max.x, 0,
+                    tEnter, tExit, enterAxis) ||
+        !ClipToSlab(localRay.origin.y, localRay.direction.y, min.y, max.y, 1,
+                    tEnter, tExit, enterAxis) ||
+        !ClipToSlab(localRay.origin.z, localRay.direction.z, min.z, max.z, 2,
+                    tEnter, tExit, enterAxis)) {
         return std::nullopt;
     }
 
@@ -95,15 +104,15 @@ std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Bo
     }
 
     // The normal of the face the ray enters through points against the ray on that axis: a ray
-    // along +x enters through the -x face.
-    Vec3 normal{};
+    // along +x enters through the -x face. Still as the box sees it.
+    Vec3 localNormal{};
     switch (enterAxis) {
-    case 0: normal.x = ray.direction.x > 0.0f ? -1.0f : 1.0f; break;
-    case 1: normal.y = ray.direction.y > 0.0f ? -1.0f : 1.0f; break;
-    default: normal.z = ray.direction.z > 0.0f ? -1.0f : 1.0f; break;
+    case 0: localNormal.x = localRay.direction.x > 0.0f ? -1.0f : 1.0f; break;
+    case 1: localNormal.y = localRay.direction.y > 0.0f ? -1.0f : 1.0f; break;
+    default: localNormal.z = localRay.direction.z > 0.0f ? -1.0f : 1.0f; break;
     }
     return RaycastHit{.point = ray.origin + ray.direction * tEnter,
-                      .normal = normal,
+                      .normal = Rotate(box.rotation, localNormal),
                       .distance = tEnter};
 }
 

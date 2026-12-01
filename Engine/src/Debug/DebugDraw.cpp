@@ -1,5 +1,7 @@
 #include "EZSE/Engine/Debug/DebugDraw.h"
 
+#include "EZSE/Math/Quat.h"
+
 #include <cmath>
 #include <numbers>
 
@@ -30,22 +32,28 @@ void DebugDraw::DrawLine(const Vec3& from, const Vec3& to, const Vec3& color, fl
 
 void DebugDraw::DrawBox(const Vec3& center, const Vec3& halfExtents, const Vec3& color,
                         float duration) {
+    DrawBox(center, halfExtents, Quat{}, color, duration);
+}
+
+void DebugDraw::DrawBox(const Vec3& center, const Vec3& halfExtents, const Quat& rotation,
+                        const Vec3& color, float duration) {
     if (!m_enabled) {
         return;
     }
-    // The lowest and the highest corner; every other corner takes x, y and z from one of them.
-    const Vec3 min = center - halfExtents;
-    const Vec3 max = center + halfExtents;
+    // From the center to the middle of three sides; every corner adds or takes off each of them.
+    const Vec3 x = Rotate(rotation, Vec3{halfExtents.x, 0.0f, 0.0f});
+    const Vec3 y = Rotate(rotation, Vec3{0.0f, halfExtents.y, 0.0f});
+    const Vec3 z = Rotate(rotation, Vec3{0.0f, 0.0f, halfExtents.z});
 
-    // The four bottom corners (y = min) and the four top corners (y = max), front is +Z.
-    const Vec3 bottomFrontLeft{min.x, min.y, max.z};
-    const Vec3 bottomFrontRight{max.x, min.y, max.z};
-    const Vec3 bottomBackLeft{min.x, min.y, min.z};
-    const Vec3 bottomBackRight{max.x, min.y, min.z};
-    const Vec3 topFrontLeft{min.x, max.y, max.z};
-    const Vec3 topFrontRight{max.x, max.y, max.z};
-    const Vec3 topBackLeft{min.x, max.y, min.z};
-    const Vec3 topBackRight{max.x, max.y, min.z};
+    // As the box itself sees it: right is +x, top is +y and front is +z.
+    const Vec3 bottomFrontLeft = center - x - y + z;
+    const Vec3 bottomFrontRight = center + x - y + z;
+    const Vec3 bottomBackLeft = center - x - y - z;
+    const Vec3 bottomBackRight = center + x - y - z;
+    const Vec3 topFrontLeft = center - x + y + z;
+    const Vec3 topFrontRight = center + x + y + z;
+    const Vec3 topBackLeft = center - x + y - z;
+    const Vec3 topBackRight = center + x + y - z;
 
     // The bottom.
     DrawLine(bottomFrontLeft, bottomFrontRight, color, duration);

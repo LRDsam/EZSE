@@ -744,6 +744,32 @@ void TestQuatToEuler() {
           "ToEuler at a pitch of -90 degrees still gives the same orientation");
 }
 
+void TestQuatRotate() {
+    const ezse::Vec3 x{1.0f, 0.0f, 0.0f};
+    const ezse::Vec3 y{0.0f, 1.0f, 0.0f};
+    const ezse::Vec3 z{0.0f, 0.0f, 1.0f};
+    Check(NearlyEqual(ezse::Rotate(ezse::AxisAngle(x, c_quarterTurn), y), z),
+          "Rotate: a quarter turn around X takes Y to Z");
+    Check(NearlyEqual(ezse::Rotate(ezse::AxisAngle(y, c_quarterTurn), x), -z),
+          "Rotate: a quarter turn around Y takes X to -Z");
+    Check(NearlyEqual(ezse::Rotate(ezse::AxisAngle(z, c_quarterTurn), x), y),
+          "Rotate: a quarter turn around Z takes X to Y");
+
+    const ezse::Vec3 v{1.5f, -2.0f, 0.5f};
+    Check(NearlyEqual(ezse::Rotate(ezse::Quat{}, v), v), "Rotate: the default Quat does not turn");
+
+    const ezse::Quat q = ezse::AxisAngle(Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+    const ezse::Quat other = ezse::AxisAngle(Normalize(ezse::Vec3{-2.0f, 1.0f, 0.5f}), 2.1f);
+    const ezse::Vec3 rotated = ezse::Rotate(q, v);
+    Check(NearlyEqual(rotated, ezse::TransformDirection(ezse::Rotation(q), v)),
+          "Rotate gives the same as the matrix of the Quat");
+    Check(NearlyEqual(ezse::Length(rotated), ezse::Length(v)), "Rotate keeps the length");
+    Check(NearlyEqual(ezse::Rotate(ezse::Conjugate(q), rotated), v),
+          "Rotate with the Conjugate turns it back");
+    Check(NearlyEqual(ezse::Rotate(other * q, v), ezse::Rotate(other, rotated)),
+          "Rotate with a * b turns by b first, then by a");
+}
+
 void TestAabbOverlaps() {
     const ezse::Aabb box{.min = {0.0f, 0.0f, 0.0f}, .max = {2.0f, 2.0f, 2.0f}};
 
@@ -807,6 +833,7 @@ int main() {
     TestQuatSlerp();
     TestQuatFromEuler();
     TestQuatToEuler();
+    TestQuatRotate();
     TestAabbOverlaps();
 
     std::cout << failureCount << " check(s) failed\n";

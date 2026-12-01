@@ -19,6 +19,7 @@
 #include "EZSE/ECS/World.h"
 
 #include "EZSE/Math/Mat4.h"
+#include "EZSE/Math/Quat.h"
 #include "EZSE/Math/Vec3.h"
 #include "EZSE/Math/Vec4.h"
 
@@ -822,6 +823,46 @@ void TestDebugDraw() {
         Check(threePerCorner, "DebugDraw: every corner of a box has three lines");
     }
 
+    // A rotated box is the straight one with every end turned around the center.
+    {
+        const ezse::Vec3 center{1.0f, 2.0f, 3.0f};
+        const ezse::Vec3 halfExtents{0.5f, 1.0f, 2.0f};
+        const ezse::Quat rotation =
+            ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+        ezse::DebugDraw straight{true};
+        straight.DrawBox(center, halfExtents, green);
+        std::vector<ezse::LineVertex> straightVertices;
+        straight.CollectVertices(straightVertices);
+
+        ezse::DebugDraw rotated{true};
+        rotated.DrawBox(center, halfExtents, rotation, green, 0.5f);
+        std::vector<ezse::LineVertex> rotatedVertices;
+        rotated.CollectVertices(rotatedVertices);
+
+        bool allTurned = rotatedVertices.size() == 24 && straightVertices.size() == 24;
+        for (std::size_t i = 0; allTurned && i < rotatedVertices.size(); ++i) {
+            const ezse::Vec3 offset = straightVertices[i].position - center;
+            allTurned = NearlyEqual(rotatedVertices[i].position,
+                                    center + ezse::Rotate(rotation, offset)) &&
+                        NearlyEqual(rotatedVertices[i].color, green);
+        }
+        Check(allTurned, "DebugDraw: a rotated box is the straight one turned around its center");
+
+        rotated.EndFrame(0.3f);
+        const std::size_t afterShort = countVertices(rotated);
+        rotated.EndFrame(0.3f);
+        Check(afterShort == 24 && countVertices(rotated) == 0,
+              "DebugDraw: a rotated box stays for its duration");
+    }
+
+    // The version without a rotation passes its duration on too.
+    {
+        ezse::DebugDraw debugDraw{true};
+        debugDraw.DrawBox(from, to, green, 0.5f);
+        debugDraw.EndFrame(0.3f);
+        Check(countVertices(debugDraw) == 24, "DebugDraw: a straight box stays for its duration");
+    }
+
     // A sphere is three rings: every end lies at the radius from the center, in one of the
     // planes XY, XZ or YZ through it.
     {
@@ -853,6 +894,7 @@ void TestDebugDraw() {
         debugDraw.DrawLine(from, to, green);
         debugDraw.DrawLine(from, to, green, 1.0f);
         debugDraw.DrawBox(from, to, green);
+        debugDraw.DrawBox(from, to, ezse::Quat{}, green);
         debugDraw.DrawSphere(from, 1.0f, green);
         Check(countVertices(debugDraw) == 0, "DebugDraw: a disabled DebugDraw keeps nothing");
     }

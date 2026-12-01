@@ -77,6 +77,14 @@ Quat AxisAngle(const Vec3& axis, float angle) {
     };
 }
 
+Vec3 Rotate(const Quat& q, const Vec3& v) {
+    // The same as q * v * Conjugate(q) with v as a quaternion (w = 0), worked out for a q of
+    // length 1, which takes fewer multiplications.
+    const Vec3 u{q.x, q.y, q.z};
+    const Vec3 t = Cross(u, v) * 2.0f;
+    return v + t * q.w + Cross(u, t);
+}
+
 Quat Slerp(const Quat& a, const Quat& b, float t) {
     // Above this the two are almost the same orientation: sin(angle) is then close to zero, so
     // mixing part by part and normalizing is both safe and accurate enough. It also keeps acos

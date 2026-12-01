@@ -42,6 +42,9 @@ Quat Conjugate(const Quat& q);
 // A turn by angle (radians) around axis. The axis must have length 1; it is not normalized here.
 Quat AxisAngle(const Vec3& axis, float angle);
 
+// v turned by q, which must have length 1. The length of v stays the same.
+Vec3 Rotate(const Quat& q, const Vec3& v);
+
 // Turns from a (t = 0) to b (t = 1) along the shortest arc, at a constant speed.
 // a and b must have length 1; the result has length 1 as well.
 Quat Slerp(const Quat& a, const Quat& b, float t);

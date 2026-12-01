@@ -1,5 +1,7 @@
 #include "EZSE/Physics/Shapes.h"
 
+#include <cmath>
+
 namespace ezse {
 
 namespace {
@@ -15,9 +17,20 @@ Aabb BoundsOf(const Sphere& sphere) {
 }
 
 Aabb BoundsOf(const Box& box) {
+    // From the center to the middle of three sides of the box, in the world.
+    const Vec3 x = Rotate(box.rotation, Vec3{box.halfExtents.x, 0.0f, 0.0f});
+    const Vec3 y = Rotate(box.rotation, Vec3{0.0f, box.halfExtents.y, 0.0f});
+    const Vec3 z = Rotate(box.rotation, Vec3{0.0f, 0.0f, box.halfExtents.z});
+    // Each corner is center +- x +- y +- z. On each axis of the world, the furthest corner is the
+    // one where all three point the same way: the sum of their absolute values.
+    const Vec3 extent{
+        std::abs(x.x) + std::abs(y.x) + std::abs(z.x),
+        std::abs(x.y) + std::abs(y.y) + std::abs(z.y),
+        std::abs(x.z) + std::abs(y.z) + std::abs(z.z)
+    };
     return Aabb{
-        .min = box.center - box.halfExtents,
-        .max = box.center + box.halfExtents
+        .min = box.center - extent,
+        .max = box.center + extent
     };
 }
 
