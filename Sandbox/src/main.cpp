@@ -1,4 +1,5 @@
 #include "EZSE/Engine/Components/Camera.h"
+#include "EZSE/Engine/Components/Collider.h"
 #include "EZSE/Engine/Components/Light.h"
 #include "EZSE/Engine/Components/MeshRenderer.h"
 #include "EZSE/Engine/Components/PreviousTransform.h"
@@ -9,8 +10,11 @@
 #include "EZSE/Engine/Debug/DebugUI.h"
 #include "EZSE/Engine/Debug/DebugWidgets.h"
 #include "EZSE/Engine/Debug/ComponentEditors.h"
+#include "EZSE/Engine/InputState.h"
 
 #include "EZSE/ECS/SystemPhase.h"
+
+#include "EZSE/Physics/PhysicsScene.h"
 
 #include "EZSE/Core/Log.h"
 
@@ -18,9 +22,11 @@
 
 #include "EZSE/Platform/FileSystem.h"
 #include "EZSE/Platform/Key.h"
+#include "EZSE/Platform/MouseButton.h"
 #include "EZSE/Platform/Window.h"
 #include "EZSE/Platform/WindowEvent.h"
 
+#include "EZSE/Math/Quat.h"
 #include "EZSE/Math/Transform.h"
 
 #include <imgui.h>
@@ -28,6 +34,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <numbers>
+#include <optional>
 #include <string_view>
 #include <variant>
 
@@ -235,6 +242,96 @@ void DebugShapesSystem::Update(ezse::World& world, float) {
     m_debugDraw.DrawSphere(lampPosition, 0.2f, world.GetComponent<ezse::Light>(m_lamp).color);
 }
 
+// Draws every Collider in green, as the PhysicsScene has it. Runs each tick right after the
+// PhysicsSyncSystem, before anything moves: exactly what a ray hits until the next tick. The mesh
+// of a moving entity is drawn between two ticks, so it can differ from its collider.
+class ColliderDrawSystem : public ezse::System {
+public:
+    explicit ColliderDrawSystem(ezse::DebugDraw& debugDraw);
+
+protected:
+    void Update(ezse::World& world, float deltaTime) override;
+
+private:
+    ezse::DebugDraw& m_debugDraw;
+};
+
+ColliderDrawSystem::ColliderDrawSystem(ezse::DebugDraw& debugDraw) : m_debugDraw(debugDraw) {}
+
+void ColliderDrawSystem::Update(ezse::World& world, float) {
+    const ezse::Vec3 color{0.0f, 1.0f, 0.0f};
+    // Drawn this much larger, in meters: lines exactly on the faces of a mesh would flicker. Not
+    // the 0.01 of the white box around the orange cube, or the lines would cover each other.
+    const float margin = 0.02f;
+
+    for (const ezse::Entity entity : GetEntities()) {
+        const ezse::Shape shape = ezse::WorldShape(world.GetComponent<ezse::Collider>(entity),
+                                                   world.GetComponent<ezse::Transform>(entity));
+        if (const ezse::Sphere* sphere = std::get_if<ezse::Sphere>(&shape)) {
+            m_debugDraw.DrawSphere(sphere->center, sphere->radius + margin, color);
+        } else if (const ezse::Box* box = std::get_if<ezse::Box>(&shape)) {
+            m_debugDraw.DrawBox(box->center,
+                                box->halfExtents + ezse::Vec3{margin, margin, margin},
+                                box->rotation,
+                                color);
+        }
+    }
+}
+
+// A left click casts a ray from the middle of the view. The ray, the hit and its normal stay for
+// a few seconds, so you can walk around them. Does nothing while the debug UI is on.
+class RaycastSystem : public ezse::System {
+public:
+    RaycastSystem(const ezse::InputState& input, const ezse::DebugUI& debugUI,
+                  const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw);
+
+protected:
+    void Update(ezse::World& world, float deltaTime) override;
+
+private:
+    const ezse::InputState& m_input;
+    const ezse::DebugUI& m_debugUI;
+    const ezse::PhysicsScene& m_scene;
+    ezse::DebugDraw& m_debugDraw;
+};
+
+RaycastSystem::RaycastSystem(const ezse::InputState& input, const ezse::DebugUI& debugUI,
+                             const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw) :
+    m_input(input), m_debugUI(debugUI), m_scene(scene), m_debugDraw(debugDraw) {}
+
+void RaycastSystem::Update(ezse::World& world, float) {
+    if (m_debugUI.IsVisible() || !m_input.WasPressed(ezse::MouseButton::Left)) {
+        return;
+    }
+    const float maxDistance = 20.0f; // meters
+    const float duration = 5.0f;     // seconds
+    const ezse::Vec3 rayColor{1.0f, 1.0f, 0.0f};
+    const ezse::Vec3 hitColor{1.0f, 0.0f, 0.0f};
+    const ezse::Vec3 normalColor{0.0f, 1.0f, 1.0f};
+
+    for (const ezse::Entity entity : GetEntities()) {
+        const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
+        // A camera looks along its own -Z.
+        const ezse::Ray ray{
+            .origin = transform.position,
+            .direction = ezse::Rotate(transform.rotation, ezse::Vec3{0.0f, 0.0f, -1.0f})};
+
+        const std::optional<ezse::RaycastHit> hit = m_scene.Raycast(ray, maxDistance);
+        if (!hit) {
+            m_debugDraw.DrawLine(ray.origin,
+                                 ray.origin + ray.direction * maxDistance,
+                                 rayColor,
+                                 duration);
+            ezse::LogInfo("The ray hit nothing within {:.0f} m", maxDistance);
+            continue;
+        }
+        m_debugDraw.DrawLine(ray.origin, hit->point, rayColor, duration);
+        m_debugDraw.DrawSphere(hit->point, 0.05f, hitColor, duration);
+        m_debugDraw.DrawLine(hit->point, hit->point + hit->normal * 0.5f, normalColor, duration);
+        ezse::LogInfo("The ray hit entity {} at {:.2f} m", hit->entity.id, hit->distance);
+    }
+}
+
 // Draws the Transform (not for ambient light, which has no place or direction) and the Light of
 // one entity in the debug UI, under a heading.
 void DebugLight(const char* label, ezse::Entity entity, ezse::World& world) {
@@ -260,6 +357,9 @@ ezse::Entity CreateSimulation(ezse::World& world) {
         .position = {-1.75f, -2.0f, 0.0f},
         .scale = {0.5f, 0.5f, 0.5f}});
     world.AddComponent(monkey, Spin{.speed = {0.0f, 2.5f, 0.0f}});
+    // A box just around the mesh, in its own size: the scale of the Transform halves it as well.
+    world.AddComponent(monkey, ezse::Collider{ezse::Box{.center = {0.0f, -0.016f, 0.022f},
+                                                        .halfExtents = {1.33f, 0.96f, 0.81f}}});
     ezse::EnableInterpolation(world, monkey);
 
     // Turns the monkey at a constant speed, per tick.
@@ -297,6 +397,9 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     world.AddComponent(cube, ezse::Transform{.position = {0.0f, -2.0f, 0.0f}});
     world.AddComponent(cube, ezse::MeshRenderer{cubeMesh,
                                                 {.shader = shader, .texture = checkerTexture}});
+    // The size of the mesh of 1 meter.
+    const ezse::Collider cubeCollider{ezse::Box{.halfExtents = {0.5f, 0.5f, 0.5f}}};
+    world.AddComponent(cube, cubeCollider);
 
     // The monkey from the simulation gets its mesh, with the checkerboard to show her uvs.
     world.AddComponent(monkey, ezse::MeshRenderer{monkeyMesh,
@@ -312,6 +415,7 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
         .tint = {1.0f, 0.214f, 0.010f},
         .shininess = 16.0f,
         .specularStrength = 1.0f}});
+    world.AddComponent(orangeCube, cubeCollider);
 
     // A room around everything: a floor under the cubes and four walls, open at the top. Grey
     // checkerboard with little shine, so it does not look like the cubes.
@@ -323,6 +427,17 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
         .tint = {0.319f, 0.319f, 0.319f},
         .shininess = 8.0f,
         .specularStrength = 0.1f}});
+
+    // What the floor of the room collides with, its top at y = -2.5. Its own entity without a
+    // mesh: one box around the whole room would have the camera inside. It ends 5 cm before the
+    // walls (at 6 meters), so they do not hide its lines.
+    const ezse::Entity floor = world.CreateEntity();
+    world.AddComponent(floor, ezse::Transform{.position = {0.0f, -2.55f, 0.0f}});
+    world.AddComponent(floor, ezse::Collider{ezse::Box{.halfExtents = {5.95f, 0.05f, 5.95f}}});
+
+    // A ray logs the id of what it hits; this tells which is which.
+    ezse::LogInfo("Colliders: monkey {}, cube {}, orange cube {}, floor {}",
+                  monkey.id, cube.id, orangeCube.id, floor.id);
 
     // The sun: a white directional light, turned so it shines in the direction (-0.5, -1, -0.7),
     // like the light that Sandbox set by hand before.
@@ -395,6 +510,17 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     world.AddSystem<CameraControlSystem>(ezse::PresentationGroup::Update,
                                          ezse::MakeSignature<ezse::Transform, CameraController>(),
                                          engine.GetWindow(), engine);
+    // After the fly camera, so the ray follows the view of this frame.
+    world.AddSystem<RaycastSystem>(ezse::PresentationGroup::Update,
+                                   ezse::MakeSignature<ezse::Transform, CameraController>(),
+                                   engine.GetFrameInput(),
+                                   engine.GetDebugUI(),
+                                   world.GetResource<ezse::PhysicsScene>(),
+                                   engine.GetDebugDraw());
+    // In PreUpdate, after the PhysicsSyncSystem that the Engine has already added there.
+    world.AddSystem<ColliderDrawSystem>(ezse::SimulationGroup::PreUpdate,
+                                        ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
+                                        engine.GetDebugDraw());
     // Shows the shapes of DebugDraw; the DebugDrawSystem of the Engine draws them.
     world.AddSystem<DebugShapesSystem>(ezse::PresentationGroup::Update,
                                        ezse::MakeSignature<>(),
