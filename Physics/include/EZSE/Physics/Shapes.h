@@ -8,7 +8,7 @@
 
 namespace ezse {
 
-// The shapes things collide with, in world space.
+// The shapes things collide with. In world space, unless whoever uses them says otherwise.
 
 // A ball around center.
 struct Sphere {

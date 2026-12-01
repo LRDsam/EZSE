@@ -18,7 +18,7 @@ inline constexpr std::size_t c_systemPhaseCount = 2;
 // The order within one tick of SystemPhase::Simulation. The groups run in this order; within a
 // group, systems run in the order they were added.
 enum class SimulationGroup {
-    PreUpdate, // the Engine: keeps the Transform of the previous tick before the game changes it
+    PreUpdate, // the Engine: what must be ready before the game changes anything in this tick
     Update     // the game: its rules, later physics and AI
 };
 inline constexpr std::size_t c_simulationGroupCount = 2;

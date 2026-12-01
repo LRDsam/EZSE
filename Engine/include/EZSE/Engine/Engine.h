@@ -32,15 +32,19 @@ struct EngineDesc {
     // Half the size, in meters, of the cube around the origin in which the sun casts shadows;
     // 10 gives a cube of 20 meters.
     float shadowExtent = 10.0f;
+    // The size in meters of the cells in which the PhysicsScene finds its shapes, above 0.
+    float physicsCellSize = 4.0f;
 };
 
 class Engine {
 public:
     // Registers the built-in components (Transform, MeshRenderer, Camera, Light, PreviousTransform,
-    // WorldMatrix) in its World and adds its own systems, each in its group: the transform
-    // history, the WorldMatrix, and the camera, lights and drawing in PresentationGroup::Render.
-    // The game registers and adds only its own components and systems. Headless, the Engine adds
-    // only the transform history: the WorldMatrix and drawing belong to the presentation.
+    // WorldMatrix, Collider) in its World, adds a PhysicsScene to it as a resource, and adds its
+    // own systems, each in its group: the transform history, the physics, the WorldMatrix, and the
+    // camera, lights and drawing in PresentationGroup::Render. The game registers and adds only
+    // its own components and systems. Headless, the Engine adds only the transform history and
+    // the physics: the WorldMatrix and drawing belong to the presentation. Returns nullptr if
+    // something in desc is wrong or fails to start.
     static std::unique_ptr<Engine> Create(const EngineDesc& desc);
 
     ~Engine();

@@ -37,6 +37,7 @@ add_library(EZSEEngine STATIC
     assets/shaders/uv.frag
     assets/shaders/uv.vert
     include/EZSE/Engine/Components/Camera.h
+    include/EZSE/Engine/Components/Collider.h
     include/EZSE/Engine/Components/Light.h
     include/EZSE/Engine/Components/MeshRenderer.h
     include/EZSE/Engine/Components/PreviousTransform.h
@@ -57,9 +58,11 @@ add_library(EZSEEngine STATIC
     include/EZSE/Engine/Systems/CameraSystem.h
     include/EZSE/Engine/Systems/DebugDrawSystem.h
     include/EZSE/Engine/Systems/LightSystem.h
+    include/EZSE/Engine/Systems/PhysicsSyncSystem.h
     include/EZSE/Engine/Systems/RenderSystem.h
     include/EZSE/Engine/Systems/TransformHistorySystem.h
     include/EZSE/Engine/Systems/WorldMatrixSystem.h
+    src/Components/Collider.cpp
     src/Components/PreviousTransform.cpp
     src/Components/Transform.cpp
     src/Components/WorldMatrix.cpp
@@ -75,6 +78,7 @@ add_library(EZSEEngine STATIC
     src/Systems/CameraSystem.cpp
     src/Systems/DebugDrawSystem.cpp
     src/Systems/LightSystem.cpp
+    src/Systems/PhysicsSyncSystem.cpp
     src/Systems/RenderSystem.cpp
     src/Systems/TransformHistorySystem.cpp
     src/Systems/WorldMatrixSystem.cpp
@@ -84,7 +88,7 @@ add_library(EZSE::Engine ALIAS EZSEEngine)
 target_include_directories(EZSEEngine PUBLIC include)
 ezse_set_warnings(EZSEEngine)
 target_link_libraries(EZSEEngine
-    PUBLIC EZSE::Platform EZSE::Renderer EZSE::ECS EZSE::Core imgui
+    PUBLIC EZSE::Platform EZSE::Renderer EZSE::Physics EZSE::ECS EZSE::Core imgui
     PRIVATE stb
 )
 

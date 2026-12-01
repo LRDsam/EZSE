@@ -1,4 +1,5 @@
 #include "EZSE/Engine/Components/Camera.h"
+#include "EZSE/Engine/Components/Collider.h"
 #include "EZSE/Engine/Components/Light.h"
 #include "EZSE/Engine/Components/MeshRenderer.h"
 #include "EZSE/Engine/Components/PreviousTransform.h"
@@ -11,6 +12,7 @@
 #include "EZSE/Engine/Resources/Obj.h"
 #include "EZSE/Engine/Resources/ResourceCache.h"
 #include "EZSE/Engine/SimulationTime.h"
+#include "EZSE/Engine/Systems/PhysicsSyncSystem.h"
 #include "EZSE/Engine/Systems/TransformHistorySystem.h"
 #include "EZSE/Engine/Systems/WorldMatrixSystem.h"
 
@@ -23,6 +25,10 @@
 #include "EZSE/Math/Vec3.h"
 #include "EZSE/Math/Vec4.h"
 
+#include "EZSE/Physics/PhysicsScene.h"
+#include "EZSE/Physics/Ray.h"
+#include "EZSE/Physics/Shapes.h"
+
 #include "EZSE/Platform/Key.h"
 #include "EZSE/Platform/MouseButton.h"
 #include "EZSE/Platform/Window.h"
@@ -32,11 +38,13 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -609,6 +617,221 @@ void TestHeadlessRun() {
           "Headless Run: follows real time, about two tick lengths for three ticks");
 }
 
+void TestWorldShape() {
+    // The default Transform changes nothing.
+    const ezse::Quat ownTurn = ezse::AxisAngle({1.0f, 0.0f, 0.0f}, 0.4f);
+    const ezse::Shape unchanged = ezse::WorldShape(
+        {.shape = ezse::Box{.center = {1.0f, 2.0f, 3.0f},
+                            .halfExtents = {0.5f, 1.0f, 2.0f},
+                            .rotation = ownTurn}},
+        ezse::Transform{});
+    const auto* unchangedBox = std::get_if<ezse::Box>(&unchanged);
+    Check(unchangedBox && NearlyEqual(unchangedBox->center, {1.0f, 2.0f, 3.0f}) &&
+              NearlyEqual(unchangedBox->halfExtents, {0.5f, 1.0f, 2.0f}) &&
+              NearlyEqual(ezse::Dot(unchangedBox->rotation, ownTurn), 1.0f),
+          "WorldShape: the default Transform does not change a box");
+
+    // Scale (2, -3, 1), a quarter turn around Y (X to -Z), then a move: (1, 1, 0) becomes
+    // (2, -3, 0), then (0, -3, -2), then (1, -1, 1).
+    const ezse::Transform moved{
+        .position = {1.0f, 2.0f, 3.0f},
+        .rotation = ezse::AxisAngle({0.0f, 1.0f, 0.0f}, std::numbers::pi_v<float> / 2.0f),
+        .scale = {2.0f, -3.0f, 1.0f}};
+    const ezse::Shape sphere = ezse::WorldShape(
+        {.shape = ezse::Sphere{.center = {1.0f, 1.0f, 0.0f}, .radius = 0.5f}}, moved);
+    const auto* worldSphere = std::get_if<ezse::Sphere>(&sphere);
+    Check(worldSphere && NearlyEqual(worldSphere->center, {1.0f, -1.0f, 1.0f}),
+          "WorldShape: the center is scaled, then turned, then moved");
+    Check(worldSphere && NearlyEqual(worldSphere->radius, 1.5f),
+          "WorldShape: a sphere takes the largest scale, without its sign");
+
+    // The floor of a level: a flat cube.
+    const ezse::Shape floor =
+        ezse::WorldShape({.shape = ezse::Box{.halfExtents = {0.5f, 0.5f, 0.5f}}},
+                         ezse::Transform{.scale = {20.0f, 0.1f, 20.0f}});
+    const auto* worldFloor = std::get_if<ezse::Box>(&floor);
+    Check(worldFloor && NearlyEqual(worldFloor->halfExtents, {10.0f, 0.05f, 10.0f}),
+          "WorldShape: a box is scaled on each axis");
+
+    // Every corner that ModelMatrix moves along with a mesh must be a corner of the box in the
+    // world: seen from that box, it lies exactly halfExtents from its center on each axis.
+    const auto fitsMesh = [](const ezse::Box& local, const ezse::Transform& transform) {
+        const ezse::Shape shape = ezse::WorldShape({.shape = local}, transform);
+        const auto* world = std::get_if<ezse::Box>(&shape);
+        if (!world) {
+            return false;
+        }
+        const ezse::Mat4 matrix = ezse::ModelMatrix(transform);
+        for (const float x : {-1.0f, 1.0f}) {
+            for (const float y : {-1.0f, 1.0f}) {
+                for (const float z : {-1.0f, 1.0f}) {
+                    const ezse::Vec3 corner =
+                        local.center + ezse::Rotate(local.rotation, {x * local.halfExtents.x,
+                                                                     y * local.halfExtents.y,
+                                                                     z * local.halfExtents.z});
+                    const ezse::Vec4 moved4 =
+                        matrix * ezse::Vec4{corner.x, corner.y, corner.z, 1.0f};
+                    const ezse::Vec3 seen =
+                        ezse::Rotate(ezse::Conjugate(world->rotation),
+                                     ezse::Vec3{moved4.x, moved4.y, moved4.z} - world->center);
+                    if (!NearlyEqual({std::abs(seen.x), std::abs(seen.y), std::abs(seen.z)},
+                                     world->halfExtents)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    };
+    const ezse::Quat turn =
+        ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+    const ezse::Box straight{.center = {0.5f, -1.0f, 0.2f}, .halfExtents = {0.5f, 1.0f, 2.0f}};
+    Check(fitsMesh(straight, {.position = {1.0f, 2.0f, 3.0f},
+                              .rotation = turn,
+                              .scale = {2.0f, -0.5f, 1.5f}}),
+          "WorldShape: a box fits a mesh that is turned, mirrored and not scaled evenly");
+    ezse::Box ownRotation = straight;
+    ownRotation.rotation = ownTurn;
+    Check(fitsMesh(ownRotation, {.position = {1.0f, 2.0f, 3.0f},
+                                 .rotation = turn,
+                                 .scale = {2.0f, 2.0f, 2.0f}}),
+          "WorldShape: a box with its own rotation fits a mesh that is turned and scaled evenly");
+}
+
+// Down through x and z = 0, from 10 meters up.
+std::optional<ezse::RaycastHit> HitBelow(const ezse::PhysicsScene& scene, float x) {
+    return scene.Raycast({.origin = {x, 10.0f, 0.0f}, .direction = {0.0f, -1.0f, 0.0f}}, 20.0f);
+}
+
+void TestPhysicsSyncSystem() {
+    ezse::World world;
+    world.RegisterComponent<ezse::Transform>();
+    world.RegisterComponent<ezse::Collider>();
+    ezse::PhysicsScene& scene = world.AddResource<ezse::PhysicsScene>(4.0f);
+    world.AddSystem<ezse::PhysicsSyncSystem>(ezse::SimulationGroup::PreUpdate,
+                                             ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
+                                             scene);
+    const auto tick = [&world]() { world.Update(ezse::SystemPhase::Simulation, 1.0f / 30.0f); };
+    const ezse::Collider ball{.shape = ezse::Sphere{.radius = 1.0f}};
+
+    const ezse::Entity entity = world.CreateEntity();
+    world.AddComponent(entity, ezse::Transform{});
+    tick();
+    Check(!HitBelow(scene, 0.0f), "PhysicsSync: an entity without a Collider has no shape");
+    world.AddComponent(entity, ball);
+    Check(!HitBelow(scene, 0.0f), "PhysicsSync: a new Collider does not count before the next tick");
+    tick();
+    const auto added = HitBelow(scene, 0.0f);
+    Check(added && added->entity == entity && NearlyEqual(added->distance, 9.0f),
+          "PhysicsSync: a new Collider is hit from the next tick, with its entity");
+
+    world.GetComponent<ezse::Transform>(entity).position.x = 20.0f;
+    Check(HitBelow(scene, 0.0f) && !HitBelow(scene, 20.0f),
+          "PhysicsSync: a move does not count before the next tick");
+    tick();
+    Check(!HitBelow(scene, 0.0f) && HitBelow(scene, 20.0f),
+          "PhysicsSync: a move counts from the next tick");
+
+    world.GetComponent<ezse::Collider>(entity).shape =
+        ezse::Box{.halfExtents = {1.0f, 3.0f, 1.0f}};
+    tick();
+    const auto changed = HitBelow(scene, 20.0f);
+    Check(changed && NearlyEqual(changed->distance, 7.0f),
+          "PhysicsSync: another shape in the Collider counts from the next tick");
+
+    world.RemoveComponent<ezse::Collider>(entity);
+    tick();
+    Check(!HitBelow(scene, 20.0f), "PhysicsSync: without its Collider, the shape is gone");
+    world.AddComponent(entity, ball);
+    tick();
+    Check(HitBelow(scene, 20.0f).has_value(), "PhysicsSync: with a Collider again, it is back");
+    world.RemoveComponent<ezse::Transform>(entity);
+    tick();
+    Check(!HitBelow(scene, 20.0f), "PhysicsSync: without its Transform, the shape is gone");
+
+    // Removed and added again between two ticks: the shape moves along, and there is only one.
+    world.AddComponent(entity, ezse::Transform{});
+    tick();
+    world.RemoveComponent<ezse::Collider>(entity);
+    world.AddComponent(entity,
+                       ezse::Collider{.shape = ezse::Sphere{.center = {20.0f, 0.0f, 0.0f},
+                                                            .radius = 1.0f}});
+    tick();
+    Check(!HitBelow(scene, 0.0f) && HitBelow(scene, 20.0f),
+          "PhysicsSync: a Collider replaced between two ticks leaves no old shape");
+
+    // A copy is a Collider of its own.
+    const ezse::Entity copy = world.CreateEntity();
+    world.AddComponent(copy, ezse::Transform{.position = {-40.0f, 0.0f, 0.0f}});
+    world.AddComponent(copy, ezse::Collider{world.GetComponent<ezse::Collider>(entity)});
+    tick();
+    const auto copyHit = HitBelow(scene, -20.0f);
+    Check(copyHit && copyHit->entity == copy && HitBelow(scene, 20.0f),
+          "PhysicsSync: a copied Collider gets its own shape");
+
+    world.DestroyEntity(entity);
+    const auto destroyedHit = HitBelow(scene, 20.0f);
+    Check(destroyedHit && !world.IsAlive(destroyedHit->entity),
+          "PhysicsSync: a destroyed entity can be hit until the next tick, and is not alive");
+    tick();
+    Check(!HitBelow(scene, 20.0f), "PhysicsSync: after the next tick, its shape is gone");
+    Check(HitBelow(scene, -20.0f).has_value(), "PhysicsSync: the shape of its copy stays");
+}
+
+// Looks for a shape at x = 0 and then moves its entity away, every tick.
+class RaycastThenMoveSystem : public ezse::System {
+public:
+    RaycastThenMoveSystem(const ezse::PhysicsScene& scene, std::vector<bool>& hits)
+        : scene(scene), hits(hits) {}
+
+protected:
+    void Update(ezse::World& world, float) override {
+        for (const ezse::Entity entity : GetEntities()) {
+            world.GetComponent<ezse::Transform>(entity).position.x += 20.0f;
+        }
+        hits.push_back(HitBelow(scene, 0.0f).has_value());
+    }
+
+private:
+    const ezse::PhysicsScene& scene;
+    std::vector<bool>& hits;
+};
+
+void TestEnginePhysics() {
+    std::unique_ptr<ezse::Engine> engine = ezse::Engine::Create({.window = std::nullopt});
+    if (!engine) {
+        Check(false, "Engine physics: a headless Engine is created");
+        return;
+    }
+    ezse::World& world = engine->GetWorld();
+    Check(world.HasResource<ezse::PhysicsScene>(),
+          "Engine physics: a headless Engine has a PhysicsScene");
+    if (!world.HasResource<ezse::PhysicsScene>()) {
+        return;
+    }
+
+    std::vector<bool> hits;
+    world.AddSystem<RaycastThenMoveSystem>(ezse::SimulationGroup::Update,
+                                           ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
+                                           world.GetResource<ezse::PhysicsScene>(), hits);
+    const ezse::Entity entity = world.CreateEntity();
+    world.AddComponent(entity, ezse::Transform{});
+    world.AddComponent(entity, ezse::Collider{.shape = ezse::Sphere{.radius = 1.0f}});
+    engine->Step();
+    engine->Step();
+    Check(hits.size() == 2 && hits[0],
+          "Engine physics: a game system sees the scene as it was before the first tick");
+    Check(hits.size() == 2 && !hits[1],
+          "Engine physics: a game system sees a move of the previous tick");
+
+    Check(!ezse::Engine::Create({.window = std::nullopt, .physicsCellSize = 0.0f}) &&
+              !ezse::Engine::Create({.window = std::nullopt, .physicsCellSize = -1.0f}),
+          "Engine physics: a cell size of 0 or lower is refused");
+    Check(!ezse::Engine::Create({.window = std::nullopt,
+                                 .physicsCellSize = std::numeric_limits<float>::quiet_NaN()}),
+          "Engine physics: a cell size that is not a number is refused");
+}
+
 } // namespace
 
 void TestInputState() {
@@ -930,6 +1153,9 @@ int main() {
     TestTickInput();
     TestEngineInputHeadless();
     TestDebugDraw();
+    TestWorldShape();
+    TestPhysicsSyncSystem();
+    TestEnginePhysics();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

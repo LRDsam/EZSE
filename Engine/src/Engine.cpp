@@ -1,6 +1,7 @@
 #include "EZSE/Engine/Engine.h"
 
 #include "EZSE/Engine/Components/Camera.h"
+#include "EZSE/Engine/Components/Collider.h"
 #include "EZSE/Engine/Components/Light.h"
 #include "EZSE/Engine/Components/MeshRenderer.h"
 #include "EZSE/Engine/Components/PreviousTransform.h"
@@ -9,9 +10,12 @@
 #include "EZSE/Engine/Systems/CameraSystem.h"
 #include "EZSE/Engine/Systems/DebugDrawSystem.h"
 #include "EZSE/Engine/Systems/LightSystem.h"
+#include "EZSE/Engine/Systems/PhysicsSyncSystem.h"
 #include "EZSE/Engine/Systems/RenderSystem.h"
 #include "EZSE/Engine/Systems/TransformHistorySystem.h"
 #include "EZSE/Engine/Systems/WorldMatrixSystem.h"
+
+#include "EZSE/Physics/PhysicsScene.h"
 
 #include "EZSE/Platform/FileSystem.h"
 #include "EZSE/Platform/Time.h"
@@ -77,6 +81,11 @@ std::unique_ptr<Engine> Engine::Create(const EngineDesc& desc) {
         LogError("Ticks per second must be higher than 0, got {}", desc.ticksPerSecond);
         return nullptr;
     }
+    // Not <= 0: every comparison with NaN is false, so this refuses NaN as well.
+    if (!(desc.physicsCellSize > 0.0f)) {
+        LogError("The physics cell size must be higher than 0, got {}", desc.physicsCellSize);
+        return nullptr;
+    }
 
     // Headless, both stay empty.
     std::unique_ptr<Window> window;
@@ -130,10 +139,17 @@ Engine::Engine(std::unique_ptr<Window> window, std::unique_ptr<Renderer> rendere
     m_world.RegisterComponent<Light>();
     m_world.RegisterComponent<PreviousTransform>();
     m_world.RegisterComponent<WorldMatrix>();
+    m_world.RegisterComponent<Collider>();
     // The engine adds its own systems; the group sets their place, not the order of adding.
     // PreUpdate keeps the previous Transform before the game changes it in this tick.
     m_world.AddSystem<TransformHistorySystem>(SimulationGroup::PreUpdate,
                                               MakeSignature<Transform, PreviousTransform>());
+    // Also headless: the server needs the physics too. The World destroys its systems before its
+    // resources, so the system can keep a reference to the scene.
+    PhysicsScene& physicsScene = m_world.AddResource<PhysicsScene>(desc.physicsCellSize);
+    m_world.AddSystem<PhysicsSyncSystem>(SimulationGroup::PreUpdate,
+                                         MakeSignature<Transform, Collider>(),
+                                         physicsScene);
     if (!IsHeadless()) {
         InitPresentation(desc);
     }
