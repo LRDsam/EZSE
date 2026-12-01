@@ -33,6 +33,14 @@ bool ClipToSlab(float origin, float direction, float min, float max, int axis,
     return tEnter <= tExit;
 }
 
+std::optional<RaycastHit> Raycast(const Ray& ray, float maxDistance, const Sphere& sphere) {
+    return RaycastSphere(ray, maxDistance, sphere);
+}
+
+std::optional<RaycastHit> Raycast(const Ray& ray, float maxDistance, const Box& box) {
+    return RaycastBox(ray, maxDistance, box);
+}
+
 } // namespace
 
 std::optional<RaycastHit> RaycastSphere(const Ray& ray, float maxDistance, const Sphere& sphere) {
@@ -97,6 +105,11 @@ std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Bo
     return RaycastHit{.point = ray.origin + ray.direction * tEnter,
                       .normal = normal,
                       .distance = tEnter};
+}
+
+std::optional<RaycastHit> RaycastShape(const Ray& ray, float maxDistance, const Shape& shape) {
+    return std::visit(
+        [&ray, maxDistance](const auto& value) { return Raycast(ray, maxDistance, value); }, shape);
 }
 
 } // namespace ezse

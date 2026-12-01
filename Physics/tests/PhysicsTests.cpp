@@ -1,3 +1,4 @@
+#include "EZSE/Physics/PhysicsScene.h"
 #include "EZSE/Physics/Ray.h"
 #include "EZSE/Physics/Raycast.h"
 #include "EZSE/Physics/Shapes.h"
@@ -8,9 +9,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <optional>
+#include <random>
 #include <vector>
 
 namespace {
@@ -480,6 +483,264 @@ void TestRayWalkManyDirections() {
     Check(noneTwice, "RayWalk: in 342 directions, no cell comes twice");
 }
 
+void TestComputeBounds() {
+    const ezse::Aabb sphere =
+        ezse::ComputeBounds(ezse::Sphere{.center = {1.0f, 2.0f, -3.0f}, .radius = 0.5f});
+    Check(NearlyEqual(sphere.min, {0.5f, 1.5f, -3.5f}) &&
+              NearlyEqual(sphere.max, {1.5f, 2.5f, -2.5f}),
+          "ComputeBounds: a sphere reaches its radius on each axis");
+
+    const ezse::Aabb box = ezse::ComputeBounds(
+        ezse::Box{.center = {1.0f, 2.0f, -3.0f}, .halfExtents = {1.0f, 2.0f, 3.0f}});
+    Check(NearlyEqual(box.min, {0.0f, 0.0f, -6.0f}) && NearlyEqual(box.max, {2.0f, 4.0f, 0.0f}),
+          "ComputeBounds: a box reaches its halfExtents on each axis");
+}
+
+void TestRaycastShape() {
+    // Off center, so the two shapes give different hits.
+    const ezse::Ray ray{.origin = {0.6f, 0.0f, 0.0f}, .direction = c_forward};
+    const std::optional<ezse::RaycastHit> sphereHit = ezse::RaycastShape(
+        ray, 100.0f, ezse::Sphere{.center = {0.0f, 0.0f, -5.0f}, .radius = 1.0f});
+    Check(sphereHit && NearlyEqual(sphereHit->distance, 4.2f),
+          "RaycastShape: a sphere is tested as a sphere");
+
+    const ezse::Shape box =
+        ezse::Box{.center = {0.0f, 0.0f, -5.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    const std::optional<ezse::RaycastHit> boxHit = ezse::RaycastShape(ray, 100.0f, box);
+    Check(boxHit && NearlyEqual(boxHit->distance, 4.0f),
+          "RaycastShape: a box is tested as a box");
+    Check(!ezse::RaycastShape(ray, 3.0f, box), "RaycastShape: maxDistance is passed on");
+}
+
+// Along +X; its cells of 4 meters start at 0, 3, 7, 11 and 15 meters.
+const ezse::Ray c_alongX{.origin = {1.0f, 1.0f, 1.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+
+// A cube of 0.5 meter on the path of c_alongX; the ray hits it at x - 1.25 meters.
+ezse::Box SmallBox(float x) {
+    return ezse::Box{.center = {x, 1.0f, 1.0f}, .halfExtents = {0.25f, 0.25f, 0.25f}};
+}
+
+void TestSceneRaycast() {
+    ezse::PhysicsScene scene(4.0f);
+    Check(!scene.Raycast(c_alongX, 100.0f), "PhysicsScene: an empty scene has no hit");
+
+    // Far before near, in the same cell.
+    scene.AddShape(ezse::Entity{7}, SmallBox(7.25f));
+    scene.AddShape(ezse::Entity{5}, SmallBox(5.25f));
+    const std::optional<ezse::RaycastHit> hit = scene.Raycast(c_alongX, 100.0f);
+    Check(hit && hit->entity == ezse::Entity{5},
+          "PhysicsScene: of two shapes in a cell, the nearest is hit when it was added last");
+    Check(hit && NearlyEqual(hit->distance, 4.0f) &&
+              NearlyEqual(hit->point, {5.0f, 1.0f, 1.0f}) &&
+              NearlyEqual(hit->normal, {-1.0f, 0.0f, 0.0f}),
+          "PhysicsScene: a hit has the distance, point and normal of the shape");
+
+    Check(!scene.Raycast(c_alongX, 3.9f), "PhysicsScene: a shape beyond maxDistance is not hit");
+    Check(scene.Raycast(c_alongX, 4.0f).has_value(),
+          "PhysicsScene: a shape exactly at maxDistance is hit");
+
+    ezse::PhysicsScene nearFirst(4.0f);
+    nearFirst.AddShape(ezse::Entity{5}, SmallBox(5.25f));
+    nearFirst.AddShape(ezse::Entity{7}, SmallBox(7.25f));
+    const std::optional<ezse::RaycastHit> firstHit = nearFirst.Raycast(c_alongX, 100.0f);
+    Check(firstHit && firstHit->entity == ezse::Entity{5},
+          "PhysicsScene: of two shapes in a cell, the nearest is hit when it was added first");
+
+    // The first cell that holds a shape gives no hit.
+    ezse::PhysicsScene behind(4.0f);
+    behind.AddShape(ezse::Entity{1}, ezse::Sphere{.center = {2.0f, 3.0f, 1.0f}, .radius = 0.5f});
+    behind.AddShape(ezse::Entity{2}, SmallBox(14.25f));
+    const std::optional<ezse::RaycastHit> behindHit = behind.Raycast(c_alongX, 100.0f);
+    Check(behindHit && behindHit->entity == ezse::Entity{2},
+          "PhysicsScene: past a shape that the ray misses, the one behind it is hit");
+
+    // The walk already gives the large sphere in the second cell, but the ray only meets it in
+    // the third, behind the small box there.
+    ezse::PhysicsScene large(4.0f);
+    large.AddShape(ezse::Entity{1}, ezse::Sphere{.center = {14.0f, 10.5f, 1.0f}, .radius = 10.0f});
+    const std::optional<ezse::RaycastHit> largeHit = large.Raycast(c_alongX, 100.0f);
+    Check(largeHit && largeHit->distance > 9.0f && largeHit->distance < 10.0f,
+          "PhysicsScene: a large shape is hit beyond the cell where the walk first gives it");
+    large.AddShape(ezse::Entity{2}, SmallBox(9.0f));
+    const std::optional<ezse::RaycastHit> smallHit = large.Raycast(c_alongX, 100.0f);
+    Check(smallHit && smallHit->entity == ezse::Entity{2},
+          "PhysicsScene: a small shape in a later cell wins from a large one hit behind it");
+
+    ezse::PhysicsScene around(4.0f);
+    around.AddShape(ezse::Entity{3}, ezse::Sphere{.center = c_alongX.origin, .radius = 1.0f});
+    const std::optional<ezse::RaycastHit> insideHit = around.Raycast(c_alongX, 0.0f);
+    Check(insideHit && insideHit->entity == ezse::Entity{3} && insideHit->distance == 0.0f,
+          "PhysicsScene: from inside a shape, a hit at distance 0 with its entity");
+}
+
+void TestSceneFilter() {
+    // The shooter has two shapes, such as a body and a head.
+    ezse::PhysicsScene scene(4.0f);
+    const ezse::Entity shooter{1};
+    scene.AddShape(shooter, ezse::Sphere{.center = c_alongX.origin, .radius = 0.5f});
+    scene.AddShape(shooter, SmallBox(3.0f));
+    const ezse::ShapeId wall = scene.AddShape(ezse::Entity{2}, SmallBox(14.25f));
+
+    const std::optional<ezse::RaycastHit> all = scene.Raycast(c_alongX, 100.0f);
+    Check(all && all->entity == shooter, "PhysicsScene: without a filter, every shape counts");
+    const std::optional<ezse::RaycastHit> filtered =
+        scene.Raycast(c_alongX, 100.0f, {.ignoredEntity = shooter});
+    Check(filtered && filtered->entity == ezse::Entity{2},
+          "PhysicsScene: a filter skips every shape of an entity, and not those behind them");
+
+    scene.RemoveShape(wall);
+    Check(!scene.Raycast(c_alongX, 100.0f, {.ignoredEntity = shooter}),
+          "PhysicsScene: with only skipped shapes, there is no hit");
+}
+
+void TestSceneSetShape() {
+    ezse::PhysicsScene scene(4.0f);
+    const ezse::ShapeId id = scene.AddShape(ezse::Entity{1}, SmallBox(5.25f));
+
+    scene.SetShape(id, SmallBox(6.25f));
+    const std::optional<ezse::RaycastHit> near = scene.Raycast(c_alongX, 100.0f);
+    Check(near && NearlyEqual(near->distance, 5.0f),
+          "PhysicsScene: after SetShape within its cell, it is hit at the new place");
+
+    scene.SetShape(id, SmallBox(30.25f));
+    Check(!scene.Raycast(c_alongX, 20.0f),
+          "PhysicsScene: after SetShape to another cell, the old place is empty");
+    const std::optional<ezse::RaycastHit> far = scene.Raycast(c_alongX, 100.0f);
+    Check(far && NearlyEqual(far->distance, 29.0f) && far->entity == ezse::Entity{1},
+          "PhysicsScene: after SetShape to another cell, it is hit there with the same entity");
+
+    scene.SetShape(id, ezse::Sphere{.center = {30.0f, 1.0f, 1.0f}, .radius = 9.0f});
+    const std::optional<ezse::RaycastHit> sphere = scene.Raycast(c_alongX, 100.0f);
+    Check(sphere && NearlyEqual(sphere->distance, 20.0f),
+          "PhysicsScene: SetShape can change the kind and the size");
+}
+
+void TestSceneRemoveShape() {
+    ezse::PhysicsScene scene(4.0f);
+    const ezse::ShapeId first = scene.AddShape(ezse::Entity{1}, SmallBox(5.25f));
+    const ezse::ShapeId second = scene.AddShape(ezse::Entity{1}, SmallBox(14.25f));
+    Check(first.generation != 0 && second.generation != 0,
+          "PhysicsScene: the id of a shape never has generation 0");
+    Check(first.index != second.index, "PhysicsScene: two shapes have different indices");
+
+    scene.RemoveShape(first);
+    const std::optional<ezse::RaycastHit> left = scene.Raycast(c_alongX, 100.0f);
+    Check(left && NearlyEqual(left->distance, 13.0f),
+          "PhysicsScene: after RemoveShape, the other shape of the entity stays");
+
+    const ezse::ShapeId reused = scene.AddShape(ezse::Entity{9}, SmallBox(7.25f));
+    Check(reused.index == first.index, "PhysicsScene: the index of a removed shape is reused");
+    Check(reused.generation != first.generation && reused.generation != 0,
+          "PhysicsScene: a reused index gets another generation");
+    const std::optional<ezse::RaycastHit> hit = scene.Raycast(c_alongX, 100.0f);
+    Check(hit && hit->entity == ezse::Entity{9} && NearlyEqual(hit->distance, 6.0f),
+          "PhysicsScene: a reused index has the new shape and the new entity");
+
+    scene.RemoveShape(reused);
+    scene.RemoveShape(second);
+    Check(!scene.Raycast(c_alongX, 100.0f),
+          "PhysicsScene: after removing every shape, there is no hit");
+}
+
+// Many shapes and rays, compared with a plain loop over every shape. Some shapes are moved,
+// changed or removed first. The numbers look random, but are the same in each run.
+void TestSceneAgainstLoop() {
+    std::mt19937 engine(37);
+    const auto random = [&engine](float low, float high) {
+        return low + (high - low) * static_cast<float>(engine() % 10000) / 10000.0f;
+    };
+    const auto randomPoint = [&random]() {
+        const float x = random(-30.0f, 30.0f);
+        const float y = random(-30.0f, 30.0f);
+        const float z = random(-30.0f, 30.0f);
+        return ezse::Vec3{x, y, z};
+    };
+    const auto randomShape = [&]() -> ezse::Shape {
+        const ezse::Vec3 center = randomPoint();
+        if (engine() % 2 == 0) {
+            return ezse::Sphere{.center = center, .radius = random(0.2f, 5.0f)};
+        }
+        const float x = random(0.2f, 5.0f);
+        const float y = random(0.2f, 5.0f);
+        const float z = random(0.2f, 5.0f);
+        return ezse::Box{.center = center, .halfExtents = {x, y, z}};
+    };
+
+    // Each shape has its own entity, so the entity of a hit says which shape it was.
+    struct Item {
+        ezse::Entity entity;
+        ezse::ShapeId id;
+        ezse::Shape shape;
+    };
+    ezse::PhysicsScene scene(4.0f);
+    std::vector<Item> items;
+    std::uint32_t nextEntity = 1;
+    const auto add = [&]() {
+        const ezse::Entity entity{nextEntity++};
+        const ezse::Shape shape = randomShape();
+        items.push_back(Item{entity, scene.AddShape(entity, shape), shape});
+    };
+    for (int i = 0; i < 200; ++i) {
+        add();
+    }
+    for (int i = 0; i < 50; ++i) {
+        scene.RemoveShape(items.back().id);
+        items.pop_back();
+    }
+    for (int i = 0; i < 30; ++i) {
+        add();
+    }
+    for (std::size_t i = 0; i < items.size(); i += 3) {
+        items[i].shape = randomShape();
+        scene.SetShape(items[i].id, items[i].shape);
+    }
+
+    // True if the scene gives a hit that is as near as the nearest in the loop, and that hit
+    // belongs to its entity (two shapes can be equally near, such as around the origin).
+    const auto sameAsLoop = [&](const ezse::Ray& ray, float maxDistance, ezse::Entity ignored) {
+        const std::optional<ezse::RaycastHit> hit =
+            scene.Raycast(ray, maxDistance, {.ignoredEntity = ignored});
+        std::optional<float> nearest;
+        std::optional<float> ofHitEntity;
+        for (const Item& item : items) {
+            const auto itemHit = ezse::RaycastShape(ray, maxDistance, item.shape);
+            if (!itemHit || item.entity == ignored) {
+                continue;
+            }
+            nearest = std::min(nearest.value_or(itemHit->distance), itemHit->distance);
+            if (hit && hit->entity == item.entity) {
+                ofHitEntity = itemHit->distance;
+            }
+        }
+        if (!hit || !nearest) {
+            return hit.has_value() == nearest.has_value();
+        }
+        return NearlyEqual(hit->distance, *nearest) && ofHitEntity &&
+               NearlyEqual(hit->distance, *ofHitEntity);
+    };
+
+    bool allSame = true;
+    bool allFilteredSame = true;
+    int hitCount = 0;
+    int missCount = 0;
+    for (int i = 0; i < 2000; ++i) {
+        const ezse::Ray ray{.origin = randomPoint(),
+                            .direction = ezse::Normalize(randomPoint())};
+        const float maxDistance = random(1.0f, 60.0f);
+        allSame = allSame && sameAsLoop(ray, maxDistance, ezse::Entity{});
+        if (const auto hit = scene.Raycast(ray, maxDistance)) {
+            ++hitCount;
+            allFilteredSame = allFilteredSame && sameAsLoop(ray, maxDistance, hit->entity);
+        } else {
+            ++missCount;
+        }
+    }
+    Check(allSame, "PhysicsScene: 2000 rays give the same as a loop over every shape");
+    Check(allFilteredSame, "PhysicsScene: also when the entity that was hit is skipped");
+    Check(hitCount > 200 && missCount > 200,
+          "PhysicsScene: those rays are a mix of hits and misses");
+}
+
 } // namespace
 
 int main() {
@@ -496,6 +757,13 @@ int main() {
     TestRayWalkEdges();
     TestRayWalkClipTo();
     TestRayWalkManyDirections();
+    TestComputeBounds();
+    TestRaycastShape();
+    TestSceneRaycast();
+    TestSceneFilter();
+    TestSceneSetShape();
+    TestSceneRemoveShape();
+    TestSceneAgainstLoop();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

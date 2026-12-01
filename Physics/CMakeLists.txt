@@ -1,9 +1,12 @@
 add_library(EZSEPhysics STATIC
+    include/EZSE/Physics/PhysicsScene.h
     include/EZSE/Physics/Ray.h
     include/EZSE/Physics/Raycast.h
     include/EZSE/Physics/Shapes.h
     include/EZSE/Physics/SpatialHash.h
+    src/PhysicsScene.cpp
     src/Raycast.cpp
+    src/Shapes.cpp
     src/SpatialHash.cpp
 )
 add_library(EZSE::Physics ALIAS EZSEPhysics)

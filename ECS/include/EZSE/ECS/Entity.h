@@ -9,6 +9,8 @@ namespace ezse {
 struct Entity {
     // 0 means "no entity".
     std::uint32_t id = 0;
+
+    bool operator==(const Entity&) const = default;
 };
 
 } // namespace ezse

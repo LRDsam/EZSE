@@ -1,6 +1,9 @@
 #pragma once
 
+#include "EZSE/Math/Aabb.h"
 #include "EZSE/Math/Vec3.h"
+
+#include <variant>
 
 namespace ezse {
 
@@ -18,5 +21,11 @@ struct Box {
     Vec3 center;
     Vec3 halfExtents;
 };
+
+// Any of the shapes; std::visit picks the code for the one it holds.
+using Shape = std::variant<Sphere, Box>;
+
+// The smallest box along the axes around shape.
+Aabb ComputeBounds(const Shape& shape);
 
 } // namespace ezse

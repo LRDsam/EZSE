@@ -12,4 +12,7 @@ namespace ezse {
 std::optional<RaycastHit> RaycastSphere(const Ray& ray, float maxDistance, const Sphere& sphere);
 std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Box& box);
 
+// The same, for the shape that the variant holds.
+std::optional<RaycastHit> RaycastShape(const Ray& ray, float maxDistance, const Shape& shape);
+
 } // namespace ezse
