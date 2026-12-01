@@ -265,6 +265,221 @@ void TestSpatialHashIds() {
           "SpatialHash: a second query finds the same ids again");
 }
 
+// All ids that the walk gives, in its order.
+Ids WalkIds(const ezse::SpatialHash& hash, const ezse::Ray& ray, float maxDistance) {
+    Ids ids;
+    ezse::SpatialHash::RayWalk walk = hash.WalkRay(ray, maxDistance);
+    while (const auto cell = walk.Next()) {
+        ids.insert(ids.end(), cell->begin(), cell->end());
+    }
+    return ids;
+}
+
+// The box in the middle of a cell of 4 meters, so it lies in that cell only.
+ezse::Aabb BoxInCell(int x, int y, int z) {
+    return BoxAround({static_cast<float>(x) * 4.0f + 2.0f, static_cast<float>(y) * 4.0f + 2.0f,
+                      static_cast<float>(z) * 4.0f + 2.0f},
+                     1.0f);
+}
+
+void TestRayWalkAxes() {
+    // On each axis the cells -2, 0 and 1 hold an id; -1 is empty. Inserted out of order.
+    ezse::SpatialHash alongX(4.0f);
+    alongX.Insert(2, BoxInCell(1, 0, 0));
+    alongX.Insert(0, BoxInCell(-2, 0, 0));
+    alongX.Insert(1, BoxInCell(0, 0, 0));
+    Check(WalkIds(alongX, {{-7.0f, 1.0f, 1.0f}, {1.0f, 0.0f, 0.0f}}, 20.0f) == Ids{0, 1, 2},
+          "RayWalk: along +X, from near to far and past the empty cell");
+    Check(WalkIds(alongX, {{7.0f, 1.0f, 1.0f}, {-1.0f, 0.0f, 0.0f}}, 20.0f) == Ids{2, 1, 0},
+          "RayWalk: along -X, from near to far and past the empty cell");
+
+    ezse::SpatialHash alongY(4.0f);
+    alongY.Insert(2, BoxInCell(0, 1, 0));
+    alongY.Insert(0, BoxInCell(0, -2, 0));
+    alongY.Insert(1, BoxInCell(0, 0, 0));
+    Check(WalkIds(alongY, {{1.0f, -7.0f, 1.0f}, {0.0f, 1.0f, 0.0f}}, 20.0f) == Ids{0, 1, 2},
+          "RayWalk: along +Y, from near to far and past the empty cell");
+    Check(WalkIds(alongY, {{1.0f, 7.0f, 1.0f}, {0.0f, -1.0f, 0.0f}}, 20.0f) == Ids{2, 1, 0},
+          "RayWalk: along -Y, from near to far and past the empty cell");
+
+    ezse::SpatialHash alongZ(4.0f);
+    alongZ.Insert(2, BoxInCell(0, 0, 1));
+    alongZ.Insert(0, BoxInCell(0, 0, -2));
+    alongZ.Insert(1, BoxInCell(0, 0, 0));
+    Check(WalkIds(alongZ, {{1.0f, 1.0f, -7.0f}, {0.0f, 0.0f, 1.0f}}, 20.0f) == Ids{0, 1, 2},
+          "RayWalk: along +Z, from near to far and past the empty cell");
+    Check(WalkIds(alongZ, {{1.0f, 1.0f, 7.0f}, {0.0f, 0.0f, -1.0f}}, 20.0f) == Ids{2, 1, 0},
+          "RayWalk: along -Z, from near to far and past the empty cell");
+}
+
+void TestRayWalkDiagonal() {
+    // The ray enters the cells at 0, 3.75, 5 and 8.75 meters. Ids 8 and 9 lie beside its path.
+    ezse::SpatialHash hash(4.0f);
+    hash.Insert(0, BoxInCell(0, 0, 0));
+    hash.Insert(1, BoxInCell(1, 0, 0));
+    hash.Insert(2, BoxInCell(1, 1, 0));
+    hash.Insert(3, BoxInCell(2, 1, 0));
+    hash.Insert(8, BoxInCell(0, 1, 0));
+    hash.Insert(9, BoxInCell(2, 0, 0));
+    const ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {0.8f, 0.6f, 0.0f}};
+    Check(WalkIds(hash, ray, 10.0f) == Ids{0, 1, 2, 3},
+          "RayWalk: a diagonal ray gives the cells on its path, and not those beside it");
+    Check(WalkIds(hash, ray, 6.0f) == Ids{0, 1, 2},
+          "RayWalk: a cell that starts beyond maxDistance is left out");
+
+    // The same path, mirrored through 0.
+    ezse::SpatialHash mirrored(4.0f);
+    mirrored.Insert(0, BoxInCell(-1, -1, -1));
+    mirrored.Insert(1, BoxInCell(-2, -1, -1));
+    mirrored.Insert(2, BoxInCell(-2, -2, -1));
+    mirrored.Insert(3, BoxInCell(-3, -2, -1));
+    mirrored.Insert(8, BoxInCell(-1, -2, -1));
+    mirrored.Insert(9, BoxInCell(-3, -1, -1));
+    const ezse::Ray back{.origin = {-1.0f, -1.0f, -1.0f}, .direction = {-0.8f, -0.6f, 0.0f}};
+    Check(WalkIds(mirrored, back, 10.0f) == Ids{0, 1, 2, 3},
+          "RayWalk: a diagonal ray works the same in the negative direction");
+}
+
+void TestRayWalkEdges() {
+    ezse::SpatialHash hash(4.0f);
+    const ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    Check(WalkIds(hash, ray, 100.0f).empty(), "RayWalk: an empty hash gives nothing");
+
+    hash.Insert(0, BoxInCell(0, 0, 0));
+    hash.Insert(1, BoxInCell(1, 0, 0));
+    Check(WalkIds(hash, ray, 0.0f) == Ids{0},
+          "RayWalk: with maxDistance 0, the cell of the origin still counts");
+    Check(WalkIds(hash, ray, 2.9f) == Ids{0},
+          "RayWalk: a ray that ends before the next cell does not give it");
+    Check(WalkIds(hash, ray, 3.0f) == Ids{0, 1},
+          "RayWalk: a ray that ends exactly where a cell starts gives it");
+
+    // x = 4 belongs to cell 1, but a ray to the left leaves it at once.
+    const ezse::Ray onBoundary{.origin = {4.0f, 1.0f, 1.0f}, .direction = {-1.0f, 0.0f, 0.0f}};
+    Check(WalkIds(hash, onBoundary, 0.0f) == Ids{1, 0},
+          "RayWalk: from a boundary in the negative direction, the next cell starts at 0");
+
+    // Exactly through the corner between (0, 0) and (1, 1).
+    ezse::SpatialHash corner(4.0f);
+    corner.Insert(0, BoxInCell(0, 0, 0));
+    corner.Insert(1, BoxInCell(1, 1, 0));
+    corner.Insert(2, BoxInCell(2, 2, 0));
+    const ezse::Ray throughCorner{.origin = {1.0f, 1.0f, 1.0f},
+                                  .direction = ezse::Normalize(ezse::Vec3{1.0f, 1.0f, 0.0f})};
+    Check(WalkIds(corner, throughCorner, 15.0f) == Ids{0, 1, 2},
+          "RayWalk: a ray through the corners of cells gives the cells behind them");
+
+    ezse::SpatialHash wall(4.0f);
+    wall.Insert(5, ezse::Aabb{.min = {1.0f, 0.5f, 0.5f}, .max = {11.0f, 1.5f, 1.5f}});
+    Check(WalkIds(wall, ray, 20.0f) == Ids{5, 5, 5},
+          "RayWalk: an id in several cells comes once for each cell");
+}
+
+void TestRayWalkClipTo() {
+    // The ray enters the cells at 0, 3, 7 and 11 meters.
+    ezse::SpatialHash hash(4.0f);
+    for (int x = 0; x < 4; ++x) {
+        hash.Insert(static_cast<std::uint32_t>(x), BoxInCell(x, 0, 0));
+    }
+    const ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+
+    ezse::SpatialHash::RayWalk walk = hash.WalkRay(ray, 100.0f);
+    walk.Next();
+    walk.ClipTo(5.0f);
+    const auto second = walk.Next();
+    Check(second && second->front() == 1,
+          "RayWalk: after ClipTo, a cell that starts before the new end still comes");
+    Check(!walk.Next(), "RayWalk: after ClipTo, a cell that starts beyond the new end does not");
+    Check(!walk.Next(), "RayWalk: once the walk is over, it stays over");
+
+    ezse::SpatialHash::RayWalk longer = hash.WalkRay(ray, 100.0f);
+    longer.ClipTo(5.0f);
+    longer.ClipTo(50.0f);
+    int cellCount = 0;
+    while (longer.Next()) {
+        ++cellCount;
+    }
+    Check(cellCount == 2, "RayWalk: ClipTo never makes the ray longer");
+}
+
+// Rays in many directions through a block where every cell holds its own id, checked without
+// the walk: every point along the ray lies in a cell that the walk gives, in the same order, and
+// the ray really meets every cell that the walk gives.
+void TestRayWalkManyDirections() {
+    constexpr int c_low = -4;
+    constexpr int c_size = 8; // cells -4 to 3 on each axis: -16 to 16 meters
+    const auto idOf = [](int x, int y, int z) {
+        return static_cast<std::uint32_t>(((x - c_low) * c_size + (y - c_low)) * c_size +
+                                          (z - c_low));
+    };
+    const auto cellOf = [](float position) {
+        return static_cast<int>(std::floor(position / 4.0f));
+    };
+
+    ezse::SpatialHash hash(4.0f);
+    std::vector<ezse::Box> cellBoxes(c_size * c_size * c_size);
+    for (int x = c_low; x < c_low + c_size; ++x) {
+        for (int y = c_low; y < c_low + c_size; ++y) {
+            for (int z = c_low; z < c_low + c_size; ++z) {
+                const ezse::Aabb bounds = BoxInCell(x, y, z);
+                hash.Insert(idOf(x, y, z), bounds);
+                // Slightly larger than the cell, for rounding at its edges.
+                cellBoxes[idOf(x, y, z)] =
+                    ezse::Box{.center = (bounds.min + bounds.max) * 0.5f,
+                              .halfExtents = {2.001f, 2.001f, 2.001f}};
+            }
+        }
+    }
+
+    const ezse::Vec3 origin{0.3f, -0.7f, 1.1f};
+    constexpr float c_maxDistance = 14.0f; // stays inside the block
+    bool allPointsFound = true;
+    bool allCellsMet = true;
+    bool noneTwice = true;
+    for (int x = -3; x <= 3; ++x) {
+        for (int y = -3; y <= 3; ++y) {
+            for (int z = -3; z <= 3; ++z) {
+                if (x == 0 && y == 0 && z == 0) {
+                    continue;
+                }
+                const ezse::Ray ray{
+                    .origin = origin,
+                    .direction = ezse::Normalize(ezse::Vec3{static_cast<float>(x),
+                                                            static_cast<float>(y),
+                                                            static_cast<float>(z)})};
+                const Ids walked = WalkIds(hash, ray, c_maxDistance);
+
+                // Each point lies in the same cell as the one before it, or in a later one.
+                auto current = walked.begin();
+                for (float t = 0.0f; t <= c_maxDistance; t += 0.05f) {
+                    const ezse::Vec3 point = ray.origin + ray.direction * t;
+                    current = std::find(current, walked.end(),
+                                        idOf(cellOf(point.x), cellOf(point.y), cellOf(point.z)));
+                    if (current == walked.end()) {
+                        allPointsFound = false;
+                        break;
+                    }
+                }
+
+                for (const std::uint32_t id : walked) {
+                    if (!ezse::RaycastBox(ray, c_maxDistance + 0.01f, cellBoxes[id])) {
+                        allCellsMet = false;
+                    }
+                }
+
+                Ids sorted = walked;
+                std::sort(sorted.begin(), sorted.end());
+                if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end()) {
+                    noneTwice = false;
+                }
+            }
+        }
+    }
+    Check(allPointsFound, "RayWalk: in 342 directions, no cell on the path is skipped");
+    Check(allCellsMet, "RayWalk: in 342 directions, the ray meets every cell it gives");
+    Check(noneTwice, "RayWalk: in 342 directions, no cell comes twice");
+}
+
 } // namespace
 
 int main() {
@@ -276,6 +491,11 @@ int main() {
     TestSpatialHashMove();
     TestSpatialHashRemove();
     TestSpatialHashIds();
+    TestRayWalkAxes();
+    TestRayWalkDiagonal();
+    TestRayWalkEdges();
+    TestRayWalkClipTo();
+    TestRayWalkManyDirections();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

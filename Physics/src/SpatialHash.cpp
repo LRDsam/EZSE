@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace ezse {
 
@@ -90,6 +91,54 @@ void SpatialHash::Query(const Aabb& bounds, std::vector<std::uint32_t>& out) {
     }
 }
 
+SpatialHash::RayWalk SpatialHash::WalkRay(const Ray& ray, float maxDistance) const {
+    return RayWalk(*this, ray, maxDistance);
+}
+
+SpatialHash::RayWalk::RayWalk(const SpatialHash& hash, const Ray& ray, float maxDistance)
+    : m_hash(&hash), m_maxDistance(maxDistance) {
+    EZSE_ASSERT(std::isfinite(maxDistance), "maxDistance needs to be finite");
+
+    m_cell = hash.CellOf(ray.origin);
+
+    StartAxis(ray.origin.x, ray.direction.x, m_cell.x, hash.m_cellSize,
+              m_step.x, m_nextBoundary.x, m_boundaryDistance.x);
+    StartAxis(ray.origin.y, ray.direction.y, m_cell.y, hash.m_cellSize,
+              m_step.y, m_nextBoundary.y, m_boundaryDistance.y);
+    StartAxis(ray.origin.z, ray.direction.z, m_cell.z, hash.m_cellSize,
+              m_step.z, m_nextBoundary.z, m_boundaryDistance.z);
+}
+
+std::optional<std::span<const std::uint32_t>> SpatialHash::RayWalk::Next() {
+    while (m_entryDistance <= m_maxDistance) {
+        const auto found = m_hash->m_cells.find(KeyOf(m_cell));
+
+        // Cross the nearest boundary. Before returning, so the next call starts in the next cell.
+        if (m_nextBoundary.x <= m_nextBoundary.y && m_nextBoundary.x <= m_nextBoundary.z) {
+            m_entryDistance = m_nextBoundary.x;
+            m_cell.x += m_step.x;
+            m_nextBoundary.x += m_boundaryDistance.x;
+        } else if (m_nextBoundary.y <= m_nextBoundary.z) {
+            m_entryDistance = m_nextBoundary.y;
+            m_cell.y += m_step.y;
+            m_nextBoundary.y += m_boundaryDistance.y;
+        } else {
+            m_entryDistance = m_nextBoundary.z;
+            m_cell.z += m_step.z;
+            m_nextBoundary.z += m_boundaryDistance.z;
+        }
+
+        if (found != m_hash->m_cells.end()) {
+            return std::span<const std::uint32_t>(found->second);
+        }
+    }
+    return std::nullopt;
+}
+
+void SpatialHash::RayWalk::ClipTo(float distance) {
+    m_maxDistance = std::min(m_maxDistance, distance);
+}
+
 SpatialHash::Cell SpatialHash::CellOf(const Vec3& position) const {
     return Cell{
         .x = static_cast<std::int32_t>(std::floor(position.x / m_cellSize)),
@@ -146,6 +195,28 @@ void SpatialHash::RemoveFromCells(std::uint32_t id, const CellRange& cells) {
                 }
             }
         }
+    }
+}
+
+void SpatialHash::RayWalk::StartAxis(float origin, float direction,
+                                     std::int32_t cell, float cellSize,
+                                     std::int32_t& step, float& nextBoundary,
+                                     float& boundaryDistance) {
+    if (direction > 0.0f) {
+        step = 1;
+        const float boundary = static_cast<float>(cell + 1) * cellSize;
+        nextBoundary = (boundary - origin) / direction;
+        boundaryDistance = cellSize / direction;
+    } else if (direction < 0.0f) {
+        step = -1;
+        const float boundary = static_cast<float>(cell) * cellSize;
+        nextBoundary = (boundary - origin) / direction;
+        boundaryDistance = cellSize / -direction;
+    } else {
+        // Never the nearest boundary, so the walk does not step on this axis.
+        step = 0;
+        nextBoundary = std::numeric_limits<float>::infinity();
+        boundaryDistance = std::numeric_limits<float>::infinity();
     }
 }
 

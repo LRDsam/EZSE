@@ -1,8 +1,12 @@
 #pragma once
 
+#include "EZSE/Physics/Ray.h"
+
 #include "EZSE/Math/Aabb.h"
 
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -30,6 +34,11 @@ public:
     // Clears out and fills it with every id whose Aabb overlaps bounds (touching counts), each
     // once. The cells only make it fast: an id that shares a cell without overlapping is left out.
     void Query(const Aabb& bounds, std::vector<std::uint32_t>& out);
+
+    class RayWalk;
+
+    // The cells along ray, nearest first, up to maxDistance (finite, in meters). See RayWalk.
+    RayWalk WalkRay(const Ray& ray, float maxDistance) const;
 
 private:
     // A cell: floor(position / cellSize) on each axis.
@@ -67,6 +76,43 @@ private:
     static std::uint64_t KeyOf(const Cell& cell);       // 21 bits per axis in one number
     void AddToCells(std::uint32_t id, const CellRange& cells);
     void RemoveFromCells(std::uint32_t id, const CellRange& cells);
+};
+
+// Walks a ray through the cells of a SpatialHash, one cell at a time, from near to far:
+//
+//     SpatialHash::RayWalk walk = hash.WalkRay(ray, maxDistance);
+//     while (const auto ids = walk.Next()) {
+//         for (const std::uint32_t id : *ids) {
+//             // the precise test; on a hit: walk.ClipTo(hit.distance);
+//         }
+//     }
+//
+// Only valid while the hash does not change: Next gives a view into a cell.
+class SpatialHash::RayWalk {
+public:
+    // The ids in the next cell that holds any, or nothing once the ray is past its end. A shape
+    // can lie in several cells along the ray, so its id can come more than once.
+    std::optional<std::span<const std::uint32_t>> Next();
+
+    // Shortens the ray to distance (when that is shorter): after a hit, cells that start further
+    // away cannot hold anything nearer. The cell given last may still hold a nearer one.
+    void ClipTo(float distance);
+
+private:
+    friend class SpatialHash;
+
+    RayWalk(const SpatialHash& hash, const Ray& ray, float maxDistance);
+
+    static void StartAxis(float origin, float direction, std::int32_t cell, float cellSize,
+                   std::int32_t& step, float& nextBoundary, float& boundaryDistance);
+
+    const SpatialHash* m_hash = nullptr;
+    Cell m_cell;                  // the cell Next looks at
+    Cell m_step;                  // per axis +1 or -1 (0 when the ray does not move on it)
+    Vec3 m_nextBoundary;          // distance along the ray to the next cell boundary, per axis
+    Vec3 m_boundaryDistance;      // distance along the ray from one boundary to the next, per axis
+    float m_entryDistance = 0.0f; // where the ray enters m_cell
+    float m_maxDistance = 0.0f;   // the end of the ray, made shorter by ClipTo
 };
 
 } // namespace ezse
