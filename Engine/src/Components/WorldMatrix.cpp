@@ -11,7 +11,7 @@ Vec3 Position(const WorldMatrix& worldMatrix) {
 }
 
 Vec3 Forward(const WorldMatrix& worldMatrix) {
-    return Normalize(TransformDirection(worldMatrix.matrix, Vec3{0.0f, 0.0f, -1.0f}));
+    return Normalize(TransformDirection(worldMatrix.matrix, Vec3::Forward));
 }
 
 } // namespace ezse

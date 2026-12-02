@@ -245,6 +245,20 @@ void TestVec3Cross() {
           "Cross of two parallel vectors is the zero vector");
 }
 
+void TestVec3Directions() {
+    static_assert(ezse::Vec3::Up.y == 1.0f, "the directions of Vec3 are usable at compile time");
+
+    Check(NearlyEqual(ezse::Vec3::Up, ezse::Vec3{0.0f, 1.0f, 0.0f}), "Vec3::Up is +Y");
+    Check(NearlyEqual(ezse::Vec3::Down, ezse::Vec3{0.0f, -1.0f, 0.0f}), "Vec3::Down is -Y");
+    Check(NearlyEqual(ezse::Vec3::Right, ezse::Vec3{1.0f, 0.0f, 0.0f}), "Vec3::Right is +X");
+    Check(NearlyEqual(ezse::Vec3::Left, ezse::Vec3{-1.0f, 0.0f, 0.0f}), "Vec3::Left is -X");
+    Check(NearlyEqual(ezse::Vec3::Forward, ezse::Vec3{0.0f, 0.0f, -1.0f}), "Vec3::Forward is -Z");
+    Check(NearlyEqual(ezse::Vec3::Back, ezse::Vec3{0.0f, 0.0f, 1.0f}), "Vec3::Back is +Z");
+    // Right-handed: right times up points back, towards the viewer.
+    Check(NearlyEqual(ezse::Cross(ezse::Vec3::Right, ezse::Vec3::Up), ezse::Vec3::Back),
+          "Cross of Vec3::Right and Vec3::Up is Vec3::Back");
+}
+
 void TestMultiply() {
     const ezse::Mat4 identity;
     const ezse::Mat4 distinct{{
@@ -367,7 +381,7 @@ void TestRotationZ() {
 }
 
 void TestTransformDirection() {
-    const ezse::Vec3 forward{0.0f, 0.0f, -1.0f};
+    const ezse::Vec3 forward = ezse::Vec3::Forward;
     const float quarterTurn = std::numbers::pi_v<float> / 2.0f;
 
     Check(NearlyEqual(ezse::TransformDirection(ezse::Mat4{}, forward), forward),
@@ -415,7 +429,7 @@ void TestTransformVector() {
 }
 
 void TestLookAt() {
-    const ezse::Vec3 up{0.0f, 1.0f, 0.0f};
+    const ezse::Vec3 up = ezse::Vec3::Up;
 
     // The default camera of the Sandbox: the view is only a translation.
     Check(NearlyEqual(ezse::LookAt(ezse::Vec3{0.0f, 0.0f, 3.0f}, ezse::Vec3{}, up),
@@ -810,6 +824,7 @@ int main() {
     TestVec3Subtract();
     TestVec3Dot();
     TestVec3Cross();
+    TestVec3Directions();
     TestMultiply();
     TestTranslation();
     TestScale();

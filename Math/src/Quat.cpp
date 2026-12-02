@@ -110,9 +110,9 @@ Quat Slerp(const Quat& a, const Quat& b, float t) {
 
 Quat FromEuler(const Vec3& angles) {
     // a * b is first b, then a: roll (Z) on the right is applied first, yaw (Y) on the left last.
-    return AxisAngle(Vec3{0.0f, 1.0f, 0.0f}, angles.y) *
-           AxisAngle(Vec3{1.0f, 0.0f, 0.0f}, angles.x) *
-           AxisAngle(Vec3{0.0f, 0.0f, 1.0f}, angles.z);
+    return AxisAngle(Vec3::Up, angles.y) *
+           AxisAngle(Vec3::Right, angles.x) *
+           AxisAngle(Vec3::Back, angles.z);
 }
 
 Vec3 ToEuler(const Quat& q) {

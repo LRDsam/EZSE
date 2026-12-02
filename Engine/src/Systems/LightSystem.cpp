@@ -19,8 +19,8 @@ namespace {
 // origin, seen from the side the light comes from.
 Mat4 DirectionalShadowMatrix(const Vec3& direction, float extent) {
     // LookAt fails when up is parallel to the view direction, so a light straight up or down
-    // uses Z as up instead.
-    const Vec3 up = std::abs(direction.y) > 0.99f ? Vec3{0.0f, 0.0f, 1.0f} : Vec3{0.0f, 1.0f, 0.0f};
+    // uses Back (+Z) as up instead.
+    const Vec3 up = std::abs(direction.y) > 0.99f ? Vec3::Back : Vec3::Up;
     const Vec3 eye = -direction * extent;
     const Mat4 view = LookAt(eye, Vec3{}, up);
     const Mat4 projection = Orthographic(-extent, extent, -extent, extent, 0.0f, 2.0f * extent);
@@ -35,7 +35,7 @@ LightSystem::LightSystem(Renderer& renderer, float shadowExtent)
 void LightSystem::Update(World& world, float) {
     bool directionalFound = false;
     bool ambientFound = false;
-    Vec3 directionalDirection = {0.0f, -1.0f, 0.0f};
+    Vec3 directionalDirection = Vec3::Down;
     Vec3 directionalColor;
     Vec3 ambientColor;
     m_pointLights.clear();

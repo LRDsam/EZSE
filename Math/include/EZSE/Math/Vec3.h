@@ -8,7 +8,24 @@ struct Vec3 {
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
+
+    // The six directions of the world, each of length 1. Forward is -Z, the way a camera or light
+    // looks, and Right is +X when looking forward with Up above.
+    static const Vec3 Up;
+    static const Vec3 Down;
+    static const Vec3 Right;
+    static const Vec3 Left;
+    static const Vec3 Forward;
+    static const Vec3 Back;
 };
+
+// Defined after the struct: inside it Vec3 is not complete yet, so they cannot be constexpr there.
+inline constexpr Vec3 Vec3::Up{0.0f, 1.0f, 0.0f};
+inline constexpr Vec3 Vec3::Down{0.0f, -1.0f, 0.0f};
+inline constexpr Vec3 Vec3::Right{1.0f, 0.0f, 0.0f};
+inline constexpr Vec3 Vec3::Left{-1.0f, 0.0f, 0.0f};
+inline constexpr Vec3 Vec3::Forward{0.0f, 0.0f, -1.0f};
+inline constexpr Vec3 Vec3::Back{0.0f, 0.0f, 1.0f};
 
 // Part by part; a vector times a number scales its length.
 Vec3 operator+(const Vec3& a, const Vec3& b);

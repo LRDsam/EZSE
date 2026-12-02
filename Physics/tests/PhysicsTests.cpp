@@ -39,13 +39,10 @@ bool NearlyEqual(const ezse::Vec3& a, const ezse::Vec3& b) {
     return NearlyEqual(a.x, b.x) && NearlyEqual(a.y, b.y) && NearlyEqual(a.z, b.z);
 }
 
-// Straight into the screen (-Z), the way a camera looks.
-const ezse::Vec3 c_forward{0.0f, 0.0f, -1.0f};
-
 void TestRaycastSphere() {
     // A sphere of radius 1, five meters in front of the origin.
     const ezse::Sphere sphere{.center = {0.0f, 0.0f, -5.0f}, .radius = 1.0f};
-    const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
 
     const std::optional<ezse::RaycastHit> hit = ezse::RaycastSphere(ray, 100.0f, sphere);
     Check(hit.has_value(), "RaycastSphere: a ray straight at the sphere hits it");
@@ -60,13 +57,13 @@ void TestRaycastSphere() {
     }
 
     // Hitting off center: the normal is still out of the sphere, with length 1.
-    const ezse::Ray offCenter{.origin = {0.6f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray offCenter{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
     const std::optional<ezse::RaycastHit> sideHit = ezse::RaycastSphere(offCenter, 100.0f, sphere);
     Check(sideHit && NearlyEqual(sideHit->distance, 4.2f) &&
               NearlyEqual(sideHit->normal, {0.6f, 0.0f, 0.8f}),
           "RaycastSphere: off center, the distance and the normal follow the curve");
 
-    const ezse::Ray beside{.origin = {1.5f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray beside{.origin = {1.5f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
     Check(!ezse::RaycastSphere(beside, 100.0f, sphere),
           "RaycastSphere: a ray beside the sphere misses");
 
@@ -80,7 +77,7 @@ void TestRaycastSphere() {
           "RaycastSphere: a sphere within maxDistance is hit");
 
     // Starting inside, also when pointing away from the center: a hit at 0.
-    const ezse::Ray inside{.origin = {0.0f, 0.0f, -5.5f}, .direction = c_forward};
+    const ezse::Ray inside{.origin = {0.0f, 0.0f, -5.5f}, .direction = ezse::Vec3::Forward};
     const std::optional<ezse::RaycastHit> insideHit = ezse::RaycastSphere(inside, 100.0f, sphere);
     Check(insideHit && NearlyEqual(insideHit->distance, 0.0f) &&
               NearlyEqual(insideHit->point, inside.origin) &&
@@ -91,7 +88,7 @@ void TestRaycastSphere() {
 void TestRaycastBox() {
     // A box of 2 x 4 x 2 meters, five meters in front of the origin.
     const ezse::Box box{.center = {0.0f, 0.0f, -5.0f}, .halfExtents = {1.0f, 2.0f, 1.0f}};
-    const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
 
     const std::optional<ezse::RaycastHit> hit = ezse::RaycastBox(ray, 100.0f, box);
     Check(hit.has_value(), "RaycastBox: a ray straight at the box hits it");
@@ -124,11 +121,11 @@ void TestRaycastBox() {
               NearlyEqual(slantedHit->point.z, -4.0f),
           "RaycastBox: a slanted ray gets the face it really enters through");
 
-    const ezse::Ray beside{.origin = {3.0f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray beside{.origin = {3.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
     Check(!ezse::RaycastBox(beside, 100.0f, box),
           "RaycastBox: a ray parallel to a face, outside the box, misses");
 
-    const ezse::Ray onFacePlane{.origin = {1.0f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray onFacePlane{.origin = {1.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
     Check(ezse::RaycastBox(onFacePlane, 100.0f, box).has_value(),
           "RaycastBox: a ray along the plane of a face touches the box");
 
@@ -145,14 +142,13 @@ void TestRaycastBox() {
           "RaycastBox: from inside, a hit at distance 0 with the normal against the ray");
 }
 
-const ezse::Vec3 c_up{0.0f, 1.0f, 0.0f};
 constexpr float c_quarterTurn = std::numbers::pi_v<float> / 2.0f;
 
 void TestRaycastRotatedBox() {
     // A quarter turn around Y: along X in the world, the box reaches halfExtents.z.
     const ezse::Box quarter{.center = {5.0f, 0.0f, 0.0f},
                             .halfExtents = {3.0f, 1.0f, 0.5f},
-                            .rotation = ezse::AxisAngle(c_up, c_quarterTurn)};
+                            .rotation = ezse::AxisAngle(ezse::Vec3::Up, c_quarterTurn)};
     const ezse::Ray alongX{.origin = {0.0f, 0.0f, 0.0f}, .direction = {1.0f, 0.0f, 0.0f}};
     const std::optional<ezse::RaycastHit> hit = ezse::RaycastBox(alongX, 100.0f, quarter);
     Check(hit && NearlyEqual(hit->distance, 4.5f) && NearlyEqual(hit->point, {4.5f, 0.0f, 0.0f}),
@@ -164,11 +160,11 @@ void TestRaycastRotatedBox() {
           "RaycastBox: maxDistance works the same for a rotated box");
 
     // Turned by 45 degrees around Y: the ray meets a sloping side, beside the edge in front.
-    const ezse::Quat eighth = ezse::AxisAngle(c_up, c_quarterTurn / 2.0f);
+    const ezse::Quat eighth = ezse::AxisAngle(ezse::Vec3::Up, c_quarterTurn / 2.0f);
     const ezse::Box sloped{.center = {0.0f, 0.0f, -5.0f},
                            .halfExtents = {1.0f, 1.0f, 1.0f},
                            .rotation = eighth};
-    const ezse::Ray beside{.origin = {0.5f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray beside{.origin = {0.5f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
     const std::optional<ezse::RaycastHit> slopedHit = ezse::RaycastBox(beside, 100.0f, sloped);
     const float half = std::sqrt(0.5f);
     Check(slopedHit && NearlyEqual(slopedHit->distance, 5.5f - std::sqrt(2.0f)) &&
@@ -179,11 +175,12 @@ void TestRaycastRotatedBox() {
     const ezse::Box wall{.center = {0.0f, 0.0f, 0.0f},
                          .halfExtents = {10.0f, 1.5f, 0.1f},
                          .rotation = eighth};
-    const ezse::Ray downOnWall{.origin = {5.0f, 10.0f, -5.0f}, .direction = -c_up};
+    const ezse::Ray downOnWall{.origin = {5.0f, 10.0f, -5.0f}, .direction = ezse::Vec3::Down};
     const std::optional<ezse::RaycastHit> wallHit = ezse::RaycastBox(downOnWall, 100.0f, wall);
-    Check(wallHit && NearlyEqual(wallHit->distance, 8.5f) && NearlyEqual(wallHit->normal, c_up),
+    Check(wallHit && NearlyEqual(wallHit->distance, 8.5f) &&
+              NearlyEqual(wallHit->normal, ezse::Vec3::Up),
           "RaycastBox: a rotated wall is hit where it really is");
-    const ezse::Ray downBesideWall{.origin = {5.0f, 10.0f, 5.0f}, .direction = -c_up};
+    const ezse::Ray downBesideWall{.origin = {5.0f, 10.0f, 5.0f}, .direction = ezse::Vec3::Down};
     Check(!ezse::RaycastBox(downBesideWall, 100.0f, wall),
           "RaycastBox: a rotated wall is not hit in the empty space around it");
 
@@ -588,7 +585,7 @@ void TestComputeBounds() {
     const ezse::Aabb wall = ezse::ComputeBounds(
         ezse::Box{.center = {1.0f, 2.0f, -3.0f},
                   .halfExtents = {10.0f, 1.5f, 0.1f},
-                  .rotation = ezse::AxisAngle(c_up, c_quarterTurn / 2.0f)});
+                  .rotation = ezse::AxisAngle(ezse::Vec3::Up, c_quarterTurn / 2.0f)});
     const float reach = 10.1f * std::sqrt(0.5f);
     Check(NearlyEqual(wall.min, {1.0f - reach, 0.5f, -3.0f - reach}) &&
               NearlyEqual(wall.max, {1.0f + reach, 3.5f, -3.0f + reach}),
@@ -624,7 +621,7 @@ void TestComputeBounds() {
 
 void TestRaycastShape() {
     // Off center, so the two shapes give different hits.
-    const ezse::Ray ray{.origin = {0.6f, 0.0f, 0.0f}, .direction = c_forward};
+    const ezse::Ray ray{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
     const std::optional<ezse::RaycastHit> sphereHit = ezse::RaycastShape(
         ray, 100.0f, ezse::Sphere{.center = {0.0f, 0.0f, -5.0f}, .radius = 1.0f});
     Check(sphereHit && NearlyEqual(sphereHit->distance, 4.2f),
@@ -703,13 +700,13 @@ void TestSceneRotatedBox() {
     // A thin wall, turned by 45 degrees. Near its end it lies in other cells than it would
     // without the turn, so the scene only finds it there with the right bounds.
     ezse::PhysicsScene scene(4.0f);
-    const ezse::Quat eighth = ezse::AxisAngle(c_up, c_quarterTurn / 2.0f);
+    const ezse::Quat eighth = ezse::AxisAngle(ezse::Vec3::Up, c_quarterTurn / 2.0f);
     const ezse::Box straight{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {10.0f, 1.5f, 0.1f}};
     ezse::Box wall = straight;
     wall.rotation = eighth;
     const ezse::ShapeId id = scene.AddShape(ezse::Entity{1}, wall);
 
-    const ezse::Ray down{.origin = {6.0f, 10.0f, -6.0f}, .direction = -c_up};
+    const ezse::Ray down{.origin = {6.0f, 10.0f, -6.0f}, .direction = ezse::Vec3::Down};
     const std::optional<ezse::RaycastHit> hit = scene.Raycast(down, 100.0f);
     Check(hit && hit->entity == ezse::Entity{1} && NearlyEqual(hit->distance, 8.5f),
           "PhysicsScene: the far end of a rotated wall is hit");

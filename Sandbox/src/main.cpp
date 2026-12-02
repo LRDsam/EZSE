@@ -228,9 +228,9 @@ void DebugShapesSystem::Update(ezse::World& world, float) {
     // is at the height of the camera. Just above the floor (at y = -2.5), so the X and Z lines do
     // not fight with it for the depth.
     const ezse::Vec3 origin{-1.0f, -2.49f, 1.5f};
-    m_debugDraw.DrawLine(origin, origin + ezse::Vec3{1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f});
-    m_debugDraw.DrawLine(origin, origin + ezse::Vec3{0.0f, 1.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
-    m_debugDraw.DrawLine(origin, origin + ezse::Vec3{0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 1.0f});
+    m_debugDraw.DrawLine(origin, origin + ezse::Vec3::Right, {1.0f, 0.0f, 0.0f});
+    m_debugDraw.DrawLine(origin, origin + ezse::Vec3::Up, {0.0f, 1.0f, 0.0f});
+    m_debugDraw.DrawLine(origin, origin + ezse::Vec3::Back, {0.0f, 0.0f, 1.0f});
 
     // A little larger than the cube of 1 meter: lines exactly on its faces would fight with them
     // for the depth and flicker.
@@ -312,9 +312,8 @@ void RaycastSystem::Update(ezse::World& world, float) {
     for (const ezse::Entity entity : GetEntities()) {
         const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
         // A camera looks along its own -Z.
-        const ezse::Ray ray{
-            .origin = transform.position,
-            .direction = ezse::Rotate(transform.rotation, ezse::Vec3{0.0f, 0.0f, -1.0f})};
+        const ezse::Ray ray{.origin = transform.position,
+                            .direction = ezse::Rotate(transform.rotation, ezse::Vec3::Forward)};
 
         const std::optional<ezse::RaycastHit> hit = m_scene.Raycast(ray, maxDistance);
         if (!hit) {
