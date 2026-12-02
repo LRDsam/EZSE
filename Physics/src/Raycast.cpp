@@ -41,6 +41,10 @@ std::optional<RaycastHit> Raycast(const Ray& ray, float maxDistance, const Box& 
     return RaycastBox(ray, maxDistance, box);
 }
 
+std::optional<RaycastHit> Raycast(const Ray& ray, float maxDistance, const Capsule& capsule) {
+    return RaycastCapsule(ray, maxDistance, capsule);
+}
+
 } // namespace
 
 std::optional<RaycastHit> RaycastSphere(const Ray& ray, float maxDistance, const Sphere& sphere) {
@@ -114,6 +118,72 @@ std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Bo
     return RaycastHit{.point = ray.origin + ray.direction * tEnter,
                       .normal = Rotate(box.rotation, localNormal),
                       .distance = tEnter};
+}
+
+std::optional<RaycastHit> RaycastCapsule(const Ray& ray, float maxDistance,
+                                         const Capsule& capsule) {
+    // The ray as the capsule sees it: there its core runs along Y from -halfHeight to +halfHeight,
+    // with its center at 0. Turning keeps lengths, so distances along both rays are the same.
+    const Quat toLocal = Conjugate(capsule.rotation);
+    const Ray localRay{.origin = Rotate(toLocal, ray.origin - capsule.center),
+                       .direction = Rotate(toLocal, ray.direction)};
+
+    // The point of the core closest to the origin: straight beside it, or the nearest end when the
+    // origin lies above or below the core. The origin is inside within radius of that point.
+    const Vec3 closestOnCore{
+        0.0f, std::clamp(localRay.origin.y, -capsule.halfHeight, capsule.halfHeight), 0.0f};
+    const Vec3 coreToOrigin = localRay.origin - closestOnCore;
+    if (Dot(coreToOrigin, coreToOrigin) <= capsule.radius * capsule.radius) {
+        // The origin is inside the capsule (or on it): a hit at distance 0.
+        return RaycastHit{.point = ray.origin, .normal = -ray.direction, .distance = 0.0f};
+    }
+
+    // The side: the cylinder around Y, where x^2 + z^2 = radius^2. As for the sphere, but with only
+    // x and z: a t^2 + 2b t + c = 0, with a below 1 when the ray also goes up or down.
+    const Vec3 flatOrigin{localRay.origin.x, 0.0f, localRay.origin.z};
+    const Vec3 flatDirection{localRay.direction.x, 0.0f, localRay.direction.z};
+    const float a = Dot(flatDirection, flatDirection);
+    const float b = Dot(flatOrigin, flatDirection);
+    const float c = Dot(flatOrigin, flatOrigin) - capsule.radius * capsule.radius;
+    // Only from outside the cylinder (c > 0), moving towards its axis (b < 0). A ray along the axis
+    // (a near 0), or one starting above or below the core within radius of the axis (c <= 0), can
+    // only enter through an end.
+    if (a >= c_parallelEpsilon && c > 0.0f && b < 0.0f) {
+        const float discriminant = b * b - a * c;
+        if (discriminant >= 0.0f) {
+            // The smaller root is where the ray enters the cylinder; it is above 0 because c > 0.
+            const float t = (-b - std::sqrt(discriminant)) / a;
+            const Vec3 localPoint = localRay.origin + localRay.direction * t;
+            // Within the height of the core it is on the capsule. Before that the ray was outside
+            // the cylinder, so outside both ends as well: this is where it enters.
+            if (t <= maxDistance && std::abs(localPoint.y) <= capsule.halfHeight) {
+                const Vec3 localNormal =
+                    Vec3{localPoint.x, 0.0f, localPoint.z} * (1.0f / capsule.radius);
+                return RaycastHit{.point = ray.origin + ray.direction * t,
+                                  .normal = Rotate(capsule.rotation, localNormal),
+                                  .distance = t};
+            }
+        }
+    }
+
+    // Otherwise the ray enters through an end, or misses. Each end is half a sphere; testing the
+    // whole sphere is fine, because its other half lies inside the cylinder, which the ray can
+    // only reach through the side or the other end. The nearest of the two wins.
+    std::optional<RaycastHit> hit = RaycastSphere(
+        localRay, maxDistance,
+        Sphere{.center = Vec3{0.0f, capsule.halfHeight, 0.0f}, .radius = capsule.radius});
+    const std::optional<RaycastHit> bottomHit = RaycastSphere(
+        localRay, maxDistance,
+        Sphere{.center = Vec3{0.0f, -capsule.halfHeight, 0.0f}, .radius = capsule.radius});
+    if (bottomHit && (!hit || bottomHit->distance < hit->distance)) {
+        hit = bottomHit;
+    }
+    if (!hit) {
+        return std::nullopt;
+    }
+    return RaycastHit{.point = ray.origin + ray.direction * hit->distance,
+                      .normal = Rotate(capsule.rotation, hit->normal),
+                      .distance = hit->distance};
 }
 
 std::optional<RaycastHit> RaycastShape(const Ray& ray, float maxDistance, const Shape& shape) {

@@ -34,10 +34,23 @@ Aabb BoundsOf(const Box& box) {
     };
 }
 
+Aabb BoundsOf(const Capsule& capsule) {
+    // The ends of the core lie at center +- upAxis * halfHeight. On each axis of the world, the
+    // furthest end is upAxis' part on that axis, without its sign, times halfHeight. The half
+    // sphere around that end reaches radius further on every axis.
+    const Vec3 upAxis = Rotate(capsule.rotation, Vec3::Up);
+    const Vec3 extents = Vec3{std::abs(upAxis.x), std::abs(upAxis.y), std::abs(upAxis.z)} *
+        capsule.halfHeight + Vec3{capsule.radius, capsule.radius, capsule.radius};
+    return Aabb{
+        .min = capsule.center - extents,
+        .max = capsule.center + extents
+    };
+}
+
 } // namespace
 
 Aabb ComputeBounds(const Shape& shape) {
-    return std::visit([](const auto& value) { return BoundsOf(value); }, shape);
+    return std::visit([](const auto& value) { return BoundsOf(value) ; }, shape);
 }
 
 } // namespace ezse

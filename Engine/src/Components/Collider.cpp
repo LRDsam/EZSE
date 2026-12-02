@@ -31,7 +31,7 @@ Vec3 WorldCenter(const Vec3& center, const Transform& transform) {
     return transform.position + Rotate(transform.rotation, Scaled(center, transform.scale));
 }
 
-// Both return a Shape: std::visit needs the same type from each.
+// All return a Shape: std::visit needs the same type from each.
 Shape ToWorld(const Sphere& sphere, const Transform& transform) {
     const Vec3 scale = AbsoluteScale(transform);
     return Sphere{.center = WorldCenter(sphere.center, transform),
@@ -43,6 +43,17 @@ Shape ToWorld(const Box& box, const Transform& transform) {
                .halfExtents = Scaled(box.halfExtents, AbsoluteScale(transform)),
                // First its own rotation, then that of the entity.
                .rotation = transform.rotation * box.rotation};
+}
+
+Shape ToWorld(const Capsule& capsule, const Transform& transform) {
+    const Vec3 absScale = AbsoluteScale(transform);
+    // The core runs along Y and the capsule stays round across it, so the larger of the other two
+    // scales the radius, as for the sphere.
+    return Capsule{.center = WorldCenter(capsule.center, transform),
+                   .halfHeight = capsule.halfHeight * absScale.y,
+                   .radius = capsule.radius * std::max(absScale.x, absScale.z),
+                   // First its own rotation, then that of the entity.
+                   .rotation = transform.rotation * capsule.rotation};
 }
 
 } // namespace

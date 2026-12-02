@@ -235,7 +235,7 @@ void DebugShapesSystem::Update(ezse::World& world, float) {
     // A little larger than the cube of 1 meter: lines exactly on its faces would fight with them
     // for the depth and flicker.
     const ezse::Vec3& boxedPosition = world.GetComponent<ezse::Transform>(m_boxed).position;
-    m_debugDraw.DrawBox(boxedPosition, {0.51f, 0.51f, 0.51f}, {1.0f, 1.0f, 1.0f});
+    m_debugDraw.DrawBox(boxedPosition, {0.51f, 0.51f, 0.51f}, ezse::Quat{}, {1.0f, 1.0f, 1.0f});
 
     // A small sphere in the color of the light marks where the lamp is.
     const ezse::Vec3& lampPosition = world.GetComponent<ezse::Transform>(m_lamp).position;

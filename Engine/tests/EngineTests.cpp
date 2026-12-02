@@ -34,6 +34,7 @@
 #include "EZSE/Platform/Window.h"
 #include "EZSE/Platform/WindowEvent.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -645,6 +646,33 @@ void TestWorldShape() {
     Check(worldSphere && NearlyEqual(worldSphere->radius, 1.5f),
           "WorldShape: a sphere takes the largest scale, without its sign");
 
+    // The same Transform for a capsule with its own rotation: the core is scaled by Y, the radius
+    // by the larger of X and Z, and its own rotation comes first.
+    const ezse::Shape capsule =
+        ezse::WorldShape({.shape = ezse::Capsule{.center = {1.0f, 1.0f, 0.0f},
+                                                 .halfHeight = 0.5f,
+                                                 .radius = 0.5f,
+                                                 .rotation = ownTurn}},
+                         moved);
+    const auto* worldCapsule = std::get_if<ezse::Capsule>(&capsule);
+    Check(worldCapsule && NearlyEqual(worldCapsule->center, {1.0f, -1.0f, 1.0f}),
+          "WorldShape: the center of a capsule moves like that of a sphere");
+    Check(worldCapsule && NearlyEqual(worldCapsule->halfHeight, 1.5f) &&
+              NearlyEqual(worldCapsule->radius, 1.0f),
+          "WorldShape: a capsule scales its core by Y and its radius by the larger of X and Z");
+    Check(worldCapsule &&
+              NearlyEqual(std::abs(ezse::Dot(worldCapsule->rotation, moved.rotation * ownTurn)),
+                          1.0f),
+          "WorldShape: a capsule turns by its own rotation, then by that of the entity");
+
+    // Mirrored on X: the size of the scale counts, not its sign.
+    const ezse::Shape mirrored =
+        ezse::WorldShape({.shape = ezse::Capsule{.halfHeight = 0.5f, .radius = 0.5f}},
+                         ezse::Transform{.scale = {-3.0f, 1.0f, 1.0f}});
+    const auto* mirroredCapsule = std::get_if<ezse::Capsule>(&mirrored);
+    Check(mirroredCapsule && NearlyEqual(mirroredCapsule->radius, 1.5f),
+          "WorldShape: a capsule mirrored on X takes that scale without its sign");
+
     // The floor of a level: a flat cube.
     const ezse::Shape floor =
         ezse::WorldShape({.shape = ezse::Box{.halfExtents = {0.5f, 0.5f, 0.5f}}},
@@ -1009,7 +1037,7 @@ void TestDebugDraw() {
         ezse::DebugDraw debugDraw{true};
         const ezse::Vec3 center{1.0f, 2.0f, 3.0f};
         const ezse::Vec3 halfExtents{0.5f, 1.0f, 2.0f};
-        debugDraw.DrawBox(center, halfExtents, green);
+        debugDraw.DrawBox(center, halfExtents, ezse::Quat{}, green);
         std::vector<ezse::LineVertex> vertices;
         debugDraw.CollectVertices(vertices);
         Check(vertices.size() == 24, "DebugDraw: a box has 12 lines");
@@ -1053,7 +1081,7 @@ void TestDebugDraw() {
         const ezse::Quat rotation =
             ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
         ezse::DebugDraw straight{true};
-        straight.DrawBox(center, halfExtents, green);
+        straight.DrawBox(center, halfExtents, ezse::Quat{}, green);
         std::vector<ezse::LineVertex> straightVertices;
         straight.CollectVertices(straightVertices);
 
@@ -1076,14 +1104,6 @@ void TestDebugDraw() {
         rotated.EndFrame(0.3f);
         Check(afterShort == 24 && countVertices(rotated) == 0,
               "DebugDraw: a rotated box stays for its duration");
-    }
-
-    // The version without a rotation passes its duration on too.
-    {
-        ezse::DebugDraw debugDraw{true};
-        debugDraw.DrawBox(from, to, green, 0.5f);
-        debugDraw.EndFrame(0.3f);
-        Check(countVertices(debugDraw) == 24, "DebugDraw: a straight box stays for its duration");
     }
 
     // A sphere is three rings: every end lies at the radius from the center, in one of the
@@ -1111,14 +1131,55 @@ void TestDebugDraw() {
         Check(allInARing, "DebugDraw: every end of a sphere line lies in the plane of a ring");
     }
 
+    // A capsule is two rings, four half rings and four lines along the side: every end lies at
+    // the radius from the core, and the half rings reach the radius past each end of the core.
+    {
+        ezse::DebugDraw debugDraw{true};
+        const ezse::Vec3 center{1.0f, 2.0f, 3.0f};
+        const float halfHeight = 0.8f;
+        const float radius = 0.5f;
+        const ezse::Quat rotation =
+            ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+        debugDraw.DrawCapsule(center, halfHeight, radius, rotation, green, 0.5f);
+        std::vector<ezse::LineVertex> vertices;
+        debugDraw.CollectVertices(vertices);
+        const std::size_t lineCount = 4 * ezse::DebugDraw::c_sphereSegments + 4;
+        Check(vertices.size() == lineCount * 2,
+              "DebugDraw: a capsule has two rings, four half rings and four side lines");
+
+        const ezse::Vec3 axis = ezse::Rotate(rotation, ezse::Vec3::Up);
+        bool allAtRadius = true;
+        float highest = -std::numeric_limits<float>::max();
+        float lowest = std::numeric_limits<float>::max();
+        for (const ezse::LineVertex& vertex : vertices) {
+            const ezse::Vec3 offset = vertex.position - center;
+            const float along = ezse::Dot(offset, axis);
+            const ezse::Vec3 fromCore = offset - axis * std::clamp(along, -halfHeight, halfHeight);
+            allAtRadius = allAtRadius && NearlyEqual(ezse::Length(fromCore), radius);
+            highest = std::max(highest, along);
+            lowest = std::min(lowest, along);
+        }
+        Check(allAtRadius,
+              "DebugDraw: every end of a capsule line lies at the radius from the core");
+        Check(NearlyEqual(highest, halfHeight + radius) &&
+                  NearlyEqual(lowest, -(halfHeight + radius)),
+              "DebugDraw: a capsule reaches its radius past each end of its core, along its axis");
+
+        debugDraw.EndFrame(0.3f);
+        const std::size_t afterShort = countVertices(debugDraw);
+        debugDraw.EndFrame(0.3f);
+        Check(afterShort == lineCount * 2 && countVertices(debugDraw) == 0,
+              "DebugDraw: a capsule stays for its duration");
+    }
+
     // Disabled (headless): nothing is kept.
     {
         ezse::DebugDraw debugDraw{false};
         debugDraw.DrawLine(from, to, green);
         debugDraw.DrawLine(from, to, green, 1.0f);
-        debugDraw.DrawBox(from, to, green);
         debugDraw.DrawBox(from, to, ezse::Quat{}, green);
         debugDraw.DrawSphere(from, 1.0f, green);
+        debugDraw.DrawCapsule(from, 1.0f, 0.5f, ezse::Quat{}, green);
         Check(countVertices(debugDraw) == 0, "DebugDraw: a disabled DebugDraw keeps nothing");
     }
 

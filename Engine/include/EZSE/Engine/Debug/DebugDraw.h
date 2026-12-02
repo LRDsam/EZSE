@@ -24,17 +24,22 @@ public:
     // A longer duration is in seconds of real time.
     void DrawLine(const Vec3& from, const Vec3& to, const Vec3& color, float duration = 0.0f);
 
-    // A box along the axes: 12 lines around center, reaching halfExtents from it on each axis
-    // (so the box is twice as large).
-    void DrawBox(const Vec3& center, const Vec3& halfExtents, const Vec3& color,
-                 float duration = 0.0f);
-    // The same box, turned around its center by rotation, which must have length 1.
+    // A box as 12 lines around center, the same as the Box shape: it reaches halfExtents from
+    // center on each of its own axes (so it is twice as large), and rotation (length 1) turns it
+    // around center. Quat{} lies along the axes of the world.
     void DrawBox(const Vec3& center, const Vec3& halfExtents, const Quat& rotation,
                  const Vec3& color, float duration = 0.0f);
 
     // A sphere as a wire model: three rings of c_sphereSegments pieces each, in the planes XY, XZ
     // and YZ through center.
     void DrawSphere(const Vec3& center, float radius, const Vec3& color, float duration = 0.0f);
+
+    // A capsule as a wire model, the same as the Capsule shape: its core runs along its own Y axis
+    // through center, halfHeight to each end, and rotation (length 1) turns it around center. A
+    // ring of c_sphereSegments pieces around each end of the core, four lines along the side
+    // between them, and over each end two half rings, in its own planes XY and YZ.
+    void DrawCapsule(const Vec3& center, float halfHeight, float radius, const Quat& rotation,
+                     const Vec3& color, float duration = 0.0f);
 
     // For the Engine: around each tick, and once at the end of each frame.
     void BeginTick();

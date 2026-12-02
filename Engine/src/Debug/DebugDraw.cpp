@@ -30,11 +30,6 @@ void DebugDraw::DrawLine(const Vec3& from, const Vec3& to, const Vec3& color, fl
     }
 }
 
-void DebugDraw::DrawBox(const Vec3& center, const Vec3& halfExtents, const Vec3& color,
-                        float duration) {
-    DrawBox(center, halfExtents, Quat{}, color, duration);
-}
-
 void DebugDraw::DrawBox(const Vec3& center, const Vec3& halfExtents, const Quat& rotation,
                         const Vec3& color, float duration) {
     if (!m_enabled) {
@@ -105,6 +100,56 @@ void DebugDraw::DrawSphere(const Vec3& center, float radius, const Vec3& color, 
         previousXZ = pointXZ;
         previousYZ = pointYZ;
     }
+}
+
+void DebugDraw::DrawCapsule(const Vec3& center, float halfHeight, float radius,
+                            const Quat& rotation, const Vec3& color, float duration) {
+    if (!m_enabled) {
+        return;
+    }
+    // The axes of the capsule in the world, at the length of the radius, and from the center to
+    // the top end of its core. The bottom end lies at center - offset.
+    const Vec3 x = Rotate(rotation, Vec3{radius, 0.0f, 0.0f});
+    const Vec3 y = Rotate(rotation, Vec3{0.0f, radius, 0.0f});
+    const Vec3 z = Rotate(rotation, Vec3{0.0f, 0.0f, radius});
+    const Vec3 offset = Rotate(rotation, Vec3{0.0f, halfHeight, 0.0f});
+    const auto pointOn = [&center](const Vec3& a, const Vec3& b, float cosine, float sine) {
+        return center + a * cosine + b * sine;
+    };
+
+    // Three circles around center, as in DrawSphere. The XZ circle is drawn at both ends of the
+    // core. The XY and ZY circles are cut in two: from angle 0 to pi the sine is not negative, so
+    // that half bends towards +y and goes over the top end; the other half over the bottom end.
+    Vec3 previousXY = center + x;
+    Vec3 previousXZ = center + x;
+    Vec3 previousZY = center + z;
+    const float step = 2.0f * std::numbers::pi_v<float> / static_cast<float>(c_sphereSegments);
+    for (int i = 1; i <= c_sphereSegments; ++i) {
+        const float angle = static_cast<float>(i) * step;
+        const float cosine = std::cos(angle);
+        const float sine = std::sin(angle);
+
+        const Vec3 pointXY = pointOn(x, y, cosine, sine);
+        const Vec3 pointXZ = pointOn(x, z, cosine, sine);
+        const Vec3 pointZY = pointOn(z, y, cosine, sine);
+        if (i <= c_sphereSegments / 2) {
+            DrawLine(previousXY + offset, pointXY + offset, color, duration);
+            DrawLine(previousZY + offset, pointZY + offset, color, duration);
+        } else {
+            DrawLine(previousXY - offset, pointXY - offset, color, duration);
+            DrawLine(previousZY - offset, pointZY - offset, color, duration);
+        }
+        DrawLine(previousXZ + offset, pointXZ + offset, color, duration);
+        DrawLine(previousXZ - offset, pointXZ - offset, color, duration);
+        previousXY = pointXY;
+        previousXZ = pointXZ;
+        previousZY = pointZY;
+    }
+    // The side: from the top ring to the bottom one, where the half rings start.
+    DrawLine(center + offset + x, center - offset + x, color, duration);
+    DrawLine(center + offset - x, center - offset - x, color, duration);
+    DrawLine(center + offset + z, center - offset + z, color, duration);
+    DrawLine(center + offset - z, center - offset - z, color, duration);
 }
 
 void DebugDraw::BeginTick() {

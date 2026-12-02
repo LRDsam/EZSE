@@ -230,6 +230,155 @@ void TestRaycastRotatedBox() {
           "RaycastBox: those rays are a mix of hits and misses");
 }
 
+void TestRaycastCapsule() {
+    // Upright, five meters in front of the origin: the core runs from y = -1 to 1, and the
+    // capsule reaches from y = -1.5 to 1.5.
+    const ezse::Capsule capsule{
+        .center = {0.0f, 0.0f, -5.0f}, .halfHeight = 1.0f, .radius = 0.5f};
+    const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
+
+    const std::optional<ezse::RaycastHit> hit = ezse::RaycastCapsule(ray, 100.0f, capsule);
+    Check(hit.has_value(), "RaycastCapsule: a ray straight at the capsule hits it");
+    if (hit) {
+        Check(NearlyEqual(hit->distance, 4.5f) && NearlyEqual(hit->point, {0.0f, 0.0f, -4.5f}),
+              "RaycastCapsule: the distance and the point are on the near side");
+        Check(NearlyEqual(hit->normal, {0.0f, 0.0f, 1.0f}),
+              "RaycastCapsule: on the side, the normal points away from the core");
+        Check(hit->entity.id == 0, "RaycastCapsule: a ray against one shape has no entity");
+    }
+
+    // Above the core, but within the radius: the half sphere on top, 0.3 above its center.
+    const ezse::Ray high{.origin = {0.0f, 1.3f, 0.0f}, .direction = ezse::Vec3::Forward};
+    const std::optional<ezse::RaycastHit> highHit = ezse::RaycastCapsule(high, 100.0f, capsule);
+    Check(highHit && NearlyEqual(highHit->distance, 4.6f) &&
+              NearlyEqual(highHit->normal, {0.0f, 0.6f, 0.8f}),
+          "RaycastCapsule: above the core, the end is hit as a sphere");
+
+    // Along the core: only an end can be hit.
+    const ezse::Ray down{.origin = {0.0f, 5.0f, -5.0f}, .direction = ezse::Vec3::Down};
+    const std::optional<ezse::RaycastHit> topHit = ezse::RaycastCapsule(down, 100.0f, capsule);
+    Check(topHit && NearlyEqual(topHit->distance, 3.5f) &&
+              NearlyEqual(topHit->point, {0.0f, 1.5f, -5.0f}) &&
+              NearlyEqual(topHit->normal, ezse::Vec3::Up),
+          "RaycastCapsule: straight down, the top of the upper end");
+    const ezse::Ray up{.origin = {0.0f, -5.0f, -5.0f}, .direction = ezse::Vec3::Up};
+    const std::optional<ezse::RaycastHit> bottomHit = ezse::RaycastCapsule(up, 100.0f, capsule);
+    Check(bottomHit && NearlyEqual(bottomHit->distance, 3.5f) &&
+              NearlyEqual(bottomHit->normal, ezse::Vec3::Down),
+          "RaycastCapsule: straight up, the bottom of the lower end");
+
+    // Down, off the axis but within the radius: the ray starts inside the endless cylinder, so
+    // the side is skipped and the end is hit off its top.
+    const ezse::Ray downOffAxis{.origin = {0.2f, 5.0f, -5.0f}, .direction = ezse::Vec3::Down};
+    const std::optional<ezse::RaycastHit> offAxisHit =
+        ezse::RaycastCapsule(downOffAxis, 100.0f, capsule);
+    const float rise = std::sqrt(0.21f); // above the center of the end, at 0.2 beside it
+    Check(offAxisHit && NearlyEqual(offAxisHit->distance, 4.0f - rise) &&
+              NearlyEqual(offAxisHit->normal, ezse::Vec3{0.4f, 2.0f * rise, 0.0f}),
+          "RaycastCapsule: down beside the axis, the end is hit off its top");
+
+    const ezse::Ray beside{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
+    Check(!ezse::RaycastCapsule(beside, 100.0f, capsule),
+          "RaycastCapsule: a ray beside the capsule misses");
+    const ezse::Ray over{.origin = {0.0f, 1.6f, 0.0f}, .direction = ezse::Vec3::Forward};
+    Check(!ezse::RaycastCapsule(over, 100.0f, capsule),
+          "RaycastCapsule: a ray over the capsule misses");
+    const ezse::Ray away{.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}};
+    Check(!ezse::RaycastCapsule(away, 100.0f, capsule),
+          "RaycastCapsule: a ray pointing away misses");
+
+    Check(!ezse::RaycastCapsule(ray, 4.4f, capsule) &&
+              ezse::RaycastCapsule(ray, 4.6f, capsule).has_value(),
+          "RaycastCapsule: only a capsule within maxDistance is hit");
+
+    // Starting inside, beside the core and in an end: a hit at 0.
+    const ezse::Ray besideCore{.origin = {0.3f, 0.0f, -5.0f}, .direction = ezse::Vec3::Forward};
+    const std::optional<ezse::RaycastHit> besideCoreHit =
+        ezse::RaycastCapsule(besideCore, 100.0f, capsule);
+    Check(besideCoreHit && NearlyEqual(besideCoreHit->distance, 0.0f) &&
+              NearlyEqual(besideCoreHit->point, besideCore.origin) &&
+              NearlyEqual(besideCoreHit->normal, {0.0f, 0.0f, 1.0f}),
+          "RaycastCapsule: from inside, beside the core, a hit at 0 against the ray");
+    const ezse::Ray inEnd{.origin = {0.0f, 1.2f, -5.0f}, .direction = ezse::Vec3::Forward};
+    const std::optional<ezse::RaycastHit> inEndHit = ezse::RaycastCapsule(inEnd, 100.0f, capsule);
+    Check(inEndHit && NearlyEqual(inEndHit->distance, 0.0f),
+          "RaycastCapsule: from inside an end, a hit at 0");
+
+    // Without a core it is a sphere.
+    const ezse::Ray offCenter{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
+    const std::optional<ezse::RaycastHit> ballHit = ezse::RaycastCapsule(
+        offCenter, 100.0f, ezse::Capsule{.center = {0.0f, 0.0f, -5.0f}, .radius = 1.0f});
+    Check(ballHit && NearlyEqual(ballHit->distance, 4.2f) &&
+              NearlyEqual(ballHit->normal, {0.6f, 0.0f, 0.8f}),
+          "RaycastCapsule: with halfHeight 0, the same hit as a sphere");
+}
+
+void TestRaycastRotatedCapsule() {
+    // Lying along X: the core runs from x = -1 to 1, so it is hit where an upright one is not.
+    const ezse::Capsule lying{.center = {0.0f, 0.0f, -5.0f},
+                              .halfHeight = 1.0f,
+                              .radius = 0.5f,
+                              .rotation = ezse::AxisAngle({0.0f, 0.0f, 1.0f}, -c_quarterTurn)};
+    const ezse::Ray downOnSide{.origin = {0.8f, 5.0f, -5.0f}, .direction = ezse::Vec3::Down};
+    const std::optional<ezse::RaycastHit> sideHit =
+        ezse::RaycastCapsule(downOnSide, 100.0f, lying);
+    Check(sideHit && NearlyEqual(sideHit->distance, 4.5f) &&
+              NearlyEqual(sideHit->point, {0.8f, 0.5f, -5.0f}) &&
+              NearlyEqual(sideHit->normal, ezse::Vec3::Up),
+          "RaycastCapsule: a lying capsule is hit on its side, from above");
+
+    const ezse::Ray downOnEnd{.origin = {1.2f, 5.0f, -5.0f}, .direction = ezse::Vec3::Down};
+    const std::optional<ezse::RaycastHit> endHit = ezse::RaycastCapsule(downOnEnd, 100.0f, lying);
+    const float rise = std::sqrt(0.21f); // above the center of the end, at 0.2 beside it
+    Check(endHit && NearlyEqual(endHit->distance, 5.0f - rise) &&
+              NearlyEqual(endHit->normal, ezse::Vec3{0.4f, 2.0f * rise, 0.0f}),
+          "RaycastCapsule: a lying capsule is hit on its end, past its core");
+
+    const ezse::Ray downPast{.origin = {1.6f, 5.0f, -5.0f}, .direction = ezse::Vec3::Down};
+    Check(!ezse::RaycastCapsule(downPast, 100.0f, lying),
+          "RaycastCapsule: a lying capsule is not hit past its end");
+
+    // Turning the rays and the capsule together may only turn the hits, as for the box.
+    const ezse::Quat turn =
+        ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+    const ezse::Capsule straight{
+        .center = {1.0f, 2.0f, -1.0f}, .halfHeight = 1.5f, .radius = 0.6f};
+    const ezse::Capsule turned{.center = ezse::Rotate(turn, straight.center),
+                               .halfHeight = straight.halfHeight,
+                               .radius = straight.radius,
+                               .rotation = turn};
+    bool allSame = true;
+    int hitCount = 0;
+    int missCount = 0;
+    for (int x = -5; x <= 5; ++x) {
+        for (int y = -5; y <= 5; ++y) {
+            // From in front of the capsule towards a grid of points that is wider than it.
+            const ezse::Vec3 origin{-3.0f, 1.0f, 4.0f};
+            const ezse::Vec3 target = straight.center + ezse::Vec3{static_cast<float>(x) * 0.3f,
+                                                                  static_cast<float>(y) * 0.45f,
+                                                                  0.0f};
+            const ezse::Ray ray{.origin = origin, .direction = ezse::Normalize(target - origin)};
+            const ezse::Ray turnedRay{.origin = ezse::Rotate(turn, ray.origin),
+                                      .direction = ezse::Rotate(turn, ray.direction)};
+            const auto expected = ezse::RaycastCapsule(ray, 100.0f, straight);
+            const auto actual = ezse::RaycastCapsule(turnedRay, 100.0f, turned);
+            if (expected.has_value() != actual.has_value()) {
+                allSame = false;
+            } else if (expected) {
+                ++hitCount;
+                allSame = allSame && NearlyEqual(actual->distance, expected->distance) &&
+                          NearlyEqual(actual->point, ezse::Rotate(turn, expected->point)) &&
+                          NearlyEqual(actual->normal, ezse::Rotate(turn, expected->normal));
+            } else {
+                ++missCount;
+            }
+        }
+    }
+    Check(allSame, "RaycastCapsule: turning 121 rays and the capsule together only turns the hits");
+    Check(hitCount > 20 && missCount > 20,
+          "RaycastCapsule: those rays are a mix of hits and misses");
+}
+
 using Ids = std::vector<std::uint32_t>;
 
 // A box around center, reaching half on each axis.
@@ -617,6 +766,31 @@ void TestComputeBounds() {
     const ezse::Aabb bounds = ezse::ComputeBounds(turned);
     Check(NearlyEqual(bounds.min, corners.min) && NearlyEqual(bounds.max, corners.max),
           "ComputeBounds: a box turned on all axes fits exactly around its corners");
+
+    const ezse::Aabb upright = ezse::ComputeBounds(
+        ezse::Capsule{.center = {1.0f, 2.0f, -3.0f}, .halfHeight = 1.0f, .radius = 0.5f});
+    Check(NearlyEqual(upright.min, {0.5f, 0.5f, -3.5f}) &&
+              NearlyEqual(upright.max, {1.5f, 3.5f, -2.5f}),
+          "ComputeBounds: an upright capsule reaches its radius past each end of its core");
+
+    // Turned on all axes: the bounds must be exactly those of the spheres around both ends.
+    const ezse::Capsule capsule{
+        .center = {1.0f, 2.0f, -3.0f},
+        .halfHeight = 1.5f,
+        .radius = 0.4f,
+        .rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 2.3f)};
+    const ezse::Vec3 top =
+        capsule.center + ezse::Rotate(capsule.rotation, ezse::Vec3{0.0f, capsule.halfHeight, 0.0f});
+    const ezse::Vec3 bottom = capsule.center - (top - capsule.center);
+    const ezse::Vec3 reachAll{capsule.radius, capsule.radius, capsule.radius};
+    const ezse::Vec3 endsMin{std::min(top.x, bottom.x), std::min(top.y, bottom.y),
+                             std::min(top.z, bottom.z)};
+    const ezse::Vec3 endsMax{std::max(top.x, bottom.x), std::max(top.y, bottom.y),
+                             std::max(top.z, bottom.z)};
+    const ezse::Aabb capsuleBounds = ezse::ComputeBounds(capsule);
+    Check(NearlyEqual(capsuleBounds.min, endsMin - reachAll) &&
+              NearlyEqual(capsuleBounds.max, endsMax + reachAll),
+          "ComputeBounds: a capsule turned on all axes fits exactly around both ends");
 }
 
 void TestRaycastShape() {
@@ -633,6 +807,14 @@ void TestRaycastShape() {
     Check(boxHit && NearlyEqual(boxHit->distance, 4.0f),
           "RaycastShape: a box is tested as a box");
     Check(!ezse::RaycastShape(ray, 3.0f, box), "RaycastShape: maxDistance is passed on");
+
+    // 0.5 above the core of the capsule, where a sphere of the same radius would be missed.
+    const ezse::Ray high{.origin = {0.0f, 1.5f, 0.0f}, .direction = ezse::Vec3::Forward};
+    const std::optional<ezse::RaycastHit> capsuleHit = ezse::RaycastShape(
+        high, 100.0f,
+        ezse::Capsule{.center = {0.0f, 0.0f, -5.0f}, .halfHeight = 1.0f, .radius = 1.0f});
+    Check(capsuleHit && NearlyEqual(capsuleHit->distance, 5.0f - std::sqrt(0.75f)),
+          "RaycastShape: a capsule is tested as a capsule");
 }
 
 // Along +X; its cells of 4 meters start at 0, 3, 7, 11 and 15 meters.
@@ -717,6 +899,30 @@ void TestSceneRotatedBox() {
     scene.SetShape(id, wall);
     Check(scene.Raycast(down, 100.0f).has_value(),
           "PhysicsScene: after turning the wall again with SetShape, it is hit there");
+}
+
+void TestSceneCapsule() {
+    // A long capsule lying along X, from x = 1.5 to 14.5, over four cells. Near its ends it lies
+    // in other cells than its center, so the scene only finds it there with the right bounds.
+    ezse::PhysicsScene scene(4.0f);
+    scene.AddShape(ezse::Entity{1},
+                   ezse::Capsule{.center = {8.0f, 0.0f, 0.0f},
+                                 .halfHeight = 6.0f,
+                                 .radius = 0.5f,
+                                 .rotation = ezse::AxisAngle({0.0f, 0.0f, 1.0f}, -c_quarterTurn)});
+
+    const ezse::Ray nearStart{.origin = {2.0f, 10.0f, 0.0f}, .direction = ezse::Vec3::Down};
+    const std::optional<ezse::RaycastHit> sideHit = scene.Raycast(nearStart, 100.0f);
+    Check(sideHit && sideHit->entity == ezse::Entity{1} && NearlyEqual(sideHit->distance, 9.5f),
+          "PhysicsScene: a lying capsule is hit far from its center");
+
+    const ezse::Ray onEnd{.origin = {14.2f, 10.0f, 0.0f}, .direction = ezse::Vec3::Down};
+    const std::optional<ezse::RaycastHit> endHit = scene.Raycast(onEnd, 100.0f);
+    Check(endHit && NearlyEqual(endHit->distance, 10.0f - std::sqrt(0.21f)),
+          "PhysicsScene: a lying capsule is hit on its end");
+
+    const ezse::Ray pastEnd{.origin = {14.6f, 10.0f, 0.0f}, .direction = ezse::Vec3::Down};
+    Check(!scene.Raycast(pastEnd, 100.0f), "PhysicsScene: a lying capsule is not hit past its end");
 }
 
 void TestSceneFilter() {
@@ -896,6 +1102,8 @@ int main() {
     TestRaycastSphere();
     TestRaycastBox();
     TestRaycastRotatedBox();
+    TestRaycastCapsule();
+    TestRaycastRotatedCapsule();
     TestSpatialHashQuery();
     TestSpatialHashManyCells();
     TestSpatialHashNegative();
@@ -911,6 +1119,7 @@ int main() {
     TestRaycastShape();
     TestSceneRaycast();
     TestSceneRotatedBox();
+    TestSceneCapsule();
     TestSceneFilter();
     TestSceneSetShape();
     TestSceneRemoveShape();
