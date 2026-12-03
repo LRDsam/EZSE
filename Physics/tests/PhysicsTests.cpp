@@ -793,6 +793,96 @@ void TestComputeBounds() {
           "ComputeBounds: a capsule turned on all axes fits exactly around both ends");
 }
 
+void TestCoreSupport() {
+    // The core of a sphere is its center, in every direction.
+    const ezse::Sphere sphere{.center = {1.0f, 2.0f, 3.0f}, .radius = 0.5f};
+    Check(NearlyEqual(ezse::CoreSupport(sphere, {1.0f, -2.0f, 3.0f}), sphere.center) &&
+              NearlyEqual(ezse::CoreSupport(sphere, {0.0f, 0.0f, 0.0f}), sphere.center),
+          "CoreSupport: the core of a sphere is its center");
+
+    // An upright capsule: the end of its core on the side the direction points to.
+    const ezse::Capsule upright{.center = {1.0f, 2.0f, 3.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    Check(NearlyEqual(ezse::CoreSupport(upright, ezse::Vec3::Up), {1.0f, 2.6f, 3.0f}) &&
+              NearlyEqual(ezse::CoreSupport(upright, ezse::Vec3::Down), {1.0f, 1.4f, 3.0f}),
+          "CoreSupport: an upright capsule gives the top or bottom end of its core");
+    Check(NearlyEqual(ezse::CoreSupport(upright, {5.0f, 0.1f, -3.0f}), {1.0f, 2.6f, 3.0f}),
+          "CoreSupport: a capsule gives its top end for a direction slightly upwards");
+    const ezse::Vec3 sideways = ezse::CoreSupport(upright, ezse::Vec3::Right);
+    Check(NearlyEqual(sideways, {1.0f, 2.6f, 3.0f}) || NearlyEqual(sideways, {1.0f, 1.4f, 3.0f}),
+          "CoreSupport: across the axis of a capsule, either end of its core");
+    const ezse::Capsule lying{.center = {1.0f, 2.0f, 3.0f},
+                              .halfHeight = 0.6f,
+                              .radius = 0.3f,
+                              .rotation = ezse::AxisAngle({0.0f, 0.0f, 1.0f}, -c_quarterTurn)};
+    Check(NearlyEqual(ezse::CoreSupport(lying, ezse::Vec3::Right), {1.6f, 2.0f, 3.0f}) &&
+              NearlyEqual(ezse::CoreSupport(lying, ezse::Vec3::Left), {0.4f, 2.0f, 3.0f}),
+          "CoreSupport: a capsule lying along X gives an end on X");
+
+    // A box: the corner with the sign of the direction on each axis.
+    const ezse::Box box{.center = {1.0f, 2.0f, 3.0f}, .halfExtents = {0.5f, 1.0f, 2.0f}};
+    Check(NearlyEqual(ezse::CoreSupport(box, {1.0f, -2.0f, 3.0f}), {1.5f, 1.0f, 5.0f}),
+          "CoreSupport: a box gives the corner on the side of the direction on each axis");
+    Check(NearlyEqual(ezse::CoreSupport(box, {100.0f, -200.0f, 300.0f}), {1.5f, 1.0f, 5.0f}),
+          "CoreSupport: the length of the direction does not matter");
+
+    // Every direction, also along an axis or of length 0, gives a point of the core that lies at
+    // least as far along it as every corner (box) or end (capsule): the furthest one.
+    const ezse::Quat turn =
+        ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+    const ezse::Box turnedBox{
+        .center = box.center, .halfExtents = box.halfExtents, .rotation = turn};
+    const ezse::Capsule turnedCapsule{.center = upright.center,
+                                      .halfHeight = upright.halfHeight,
+                                      .radius = upright.radius,
+                                      .rotation = turn};
+    std::vector<ezse::Vec3> corners;
+    for (const float x : {-1.0f, 1.0f}) {
+        for (const float y : {-1.0f, 1.0f}) {
+            for (const float z : {-1.0f, 1.0f}) {
+                corners.push_back(turnedBox.center +
+                                  ezse::Rotate(turn, ezse::Vec3{x * box.halfExtents.x,
+                                                                y * box.halfExtents.y,
+                                                                z * box.halfExtents.z}));
+            }
+        }
+    }
+    const ezse::Vec3 axis = ezse::Rotate(turn, ezse::Vec3::Up) * upright.halfHeight;
+    const std::vector<ezse::Vec3> ends{upright.center + axis, upright.center - axis};
+    // Furthest along direction, and one of points: the support of those points.
+    const auto isSupport = [](const ezse::Vec3& support, const std::vector<ezse::Vec3>& points,
+                              const ezse::Vec3& direction) {
+        bool isOne = false;
+        bool furthest = true;
+        for (const ezse::Vec3& point : points) {
+            isOne = isOne || NearlyEqual(support, point);
+            furthest = furthest &&
+                       ezse::Dot(support, direction) >= ezse::Dot(point, direction) - 0.0001f;
+        }
+        return isOne && furthest;
+    };
+    bool allBox = true;
+    bool allCapsule = true;
+    for (int x = -2; x <= 2; ++x) {
+        for (int y = -2; y <= 2; ++y) {
+            for (int z = -2; z <= 2; ++z) {
+                const ezse::Vec3 direction{static_cast<float>(x), static_cast<float>(y),
+                                           static_cast<float>(z)};
+                allBox = allBox &&
+                         isSupport(ezse::CoreSupport(turnedBox, direction), corners, direction);
+                allCapsule = allCapsule && isSupport(ezse::CoreSupport(turnedCapsule, direction),
+                                                     ends, direction);
+            }
+        }
+    }
+    Check(allBox, "CoreSupport: a turned box gives its furthest corner in 125 directions");
+    Check(allCapsule, "CoreSupport: a turned capsule gives its furthest end in 125 directions");
+
+    Check(NearlyEqual(ezse::ConvexRadius(sphere), 0.5f) &&
+              NearlyEqual(ezse::ConvexRadius(upright), 0.3f) &&
+              NearlyEqual(ezse::ConvexRadius(box), 0.0f),
+          "ConvexRadius: the radius of a sphere and a capsule, 0 for a box");
+}
+
 void TestRaycastShape() {
     // Off center, so the two shapes give different hits.
     const ezse::Ray ray{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
@@ -1116,6 +1206,7 @@ int main() {
     TestRayWalkClipTo();
     TestRayWalkManyDirections();
     TestComputeBounds();
+    TestCoreSupport();
     TestRaycastShape();
     TestSceneRaycast();
     TestSceneRotatedBox();

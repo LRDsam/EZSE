@@ -38,4 +38,11 @@ using Shape = std::variant<Sphere, Box, Capsule>;
 // The smallest box along the axes around shape.
 Aabb ComputeBounds(const Shape& shape);
 
+// The point of the core of shape that lies furthest along direction (which need not have
+// length 1). The core is the center of a sphere, the segment of a capsule, and a box itself.
+Vec3 CoreSupport(const Shape& shape, const Vec3& direction);
+
+// How far the shape reaches around its core: radius for a sphere and a capsule, 0 for a box.
+float ConvexRadius(const Shape& shape);
+
 } // namespace ezse
