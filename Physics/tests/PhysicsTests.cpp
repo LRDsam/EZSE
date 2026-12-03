@@ -4,6 +4,9 @@
 #include "EZSE/Physics/Shapes.h"
 #include "EZSE/Physics/SpatialHash.h"
 
+// The private core of GJK, from Physics/src.
+#include "Gjk.h"
+
 #include "EZSE/Math/Aabb.h"
 #include "EZSE/Math/Quat.h"
 #include "EZSE/Math/Vec3.h"
@@ -883,6 +886,250 @@ void TestCoreSupport() {
           "ConvexRadius: the radius of a sphere and a capsule, 0 for a box");
 }
 
+// The weights add up to 1, the unused ones are 0, and point is the weighted sum of the vertices.
+bool IsWeightedSum(const ezse::ClosestToOrigin& closest, const std::vector<ezse::Vec3>& vertices) {
+    ezse::Vec3 sum{};
+    float total = 0.0f;
+    for (std::size_t i = 0; i < closest.weights.size(); ++i) {
+        if (i < vertices.size()) {
+            sum = sum + vertices[i] * closest.weights[i];
+            total += closest.weights[i];
+        } else if (closest.weights[i] != 0.0f) {
+            return false;
+        }
+    }
+    return NearlyEqual(total, 1.0f) && NearlyEqual(sum, closest.point);
+}
+
+void TestClosestOnSegment() {
+    // The origin projects onto the middle of the segment.
+    const ezse::Vec3 left{-2.0f, 1.0f, 0.0f};
+    const ezse::Vec3 right{2.0f, 1.0f, 0.0f};
+    const ezse::ClosestToOrigin middle = ezse::ClosestOnSegment(left, right);
+    Check(NearlyEqual(middle.point, {0.0f, 1.0f, 0.0f}) && NearlyEqual(middle.weights[0], 0.5f) &&
+              NearlyEqual(middle.weights[1], 0.5f) && IsWeightedSum(middle, {left, right}),
+          "ClosestOnSegment: inside the segment, both ends weigh in");
+
+    // The origin projects before a or past b: that end, with weight 1.
+    const ezse::Vec3 nearEnd{1.0f, 1.0f, 0.0f};
+    const ezse::Vec3 farEnd{3.0f, 1.0f, 0.0f};
+    const ezse::ClosestToOrigin beforeA = ezse::ClosestOnSegment(nearEnd, farEnd);
+    Check(NearlyEqual(beforeA.point, nearEnd) && beforeA.weights[0] == 1.0f &&
+              beforeA.weights[1] == 0.0f,
+          "ClosestOnSegment: before a, the point is a with weight 1");
+    const ezse::ClosestToOrigin pastB = ezse::ClosestOnSegment(farEnd, nearEnd);
+    Check(NearlyEqual(pastB.point, nearEnd) && pastB.weights[0] == 0.0f && pastB.weights[1] == 1.0f,
+          "ClosestOnSegment: past b, the point is b with weight 1");
+
+    // A slanted segment: the point is the weighted sum and the line to it is at right angles.
+    const ezse::Vec3 a{1.0f, 2.0f, -3.0f};
+    const ezse::Vec3 b{-2.0f, 0.5f, 1.0f};
+    const ezse::ClosestToOrigin slanted = ezse::ClosestOnSegment(a, b);
+    Check(IsWeightedSum(slanted, {a, b}) && slanted.weights[0] > 0.0f &&
+              slanted.weights[1] > 0.0f && NearlyEqual(ezse::Dot(slanted.point, b - a), 0.0f),
+          "ClosestOnSegment: on a slanted segment, the origin is seen at right angles");
+
+    const ezse::ClosestToOrigin through =
+        ezse::ClosestOnSegment({-1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f});
+    Check(NearlyEqual(through.point, {0.0f, 0.0f, 0.0f}),
+          "ClosestOnSegment: a segment through the origin gives the origin");
+
+    // Both ends at the same place, exactly or almost: that point, without dividing by 0.
+    const ezse::ClosestToOrigin same = ezse::ClosestOnSegment(a, a);
+    Check(NearlyEqual(same.point, a) && same.weights[0] == 1.0f && same.weights[1] == 0.0f,
+          "ClosestOnSegment: two ends at the same place are that point, a with weight 1");
+    const ezse::ClosestToOrigin almost =
+        ezse::ClosestOnSegment(a, a + ezse::Vec3{1e-7f, 0.0f, 0.0f});
+    Check(NearlyEqual(almost.point, a) && IsWeightedSum(almost, {a, a}),
+          "ClosestOnSegment: two ends less than a micrometer apart are one point");
+}
+
+// The triangle (0, 0), (2, 0), (0, 2) in x and z at height 1, moved by offset in x and z, so the
+// origin falls below a chosen part of it.
+ezse::ClosestToOrigin ClosestOnMovedTriangle(float offsetX, float offsetZ,
+                                             std::vector<ezse::Vec3>& vertices) {
+    const ezse::Vec3 offset{offsetX, 0.0f, offsetZ};
+    vertices = {ezse::Vec3{0.0f, 1.0f, 0.0f} + offset, ezse::Vec3{2.0f, 1.0f, 0.0f} + offset,
+                ezse::Vec3{0.0f, 1.0f, 2.0f} + offset};
+    return ezse::ClosestOnTriangle(vertices[0], vertices[1], vertices[2]);
+}
+
+void TestClosestOnTriangle() {
+    // Each region: three vertices, three edges and the face.
+    std::vector<ezse::Vec3> v;
+    const auto weightsAre = [](const ezse::ClosestToOrigin& closest, float a, float b, float c) {
+        return NearlyEqual(closest.weights[0], a) && NearlyEqual(closest.weights[1], b) &&
+               NearlyEqual(closest.weights[2], c) && closest.weights[3] == 0.0f;
+    };
+    const ezse::ClosestToOrigin vertexA = ClosestOnMovedTriangle(1.0f, 1.0f, v);
+    Check(NearlyEqual(vertexA.point, v[0]) && weightsAre(vertexA, 1.0f, 0.0f, 0.0f),
+          "ClosestOnTriangle: in the region of a, the point is a");
+    const ezse::ClosestToOrigin vertexB = ClosestOnMovedTriangle(-3.0f, 1.0f, v);
+    Check(NearlyEqual(vertexB.point, v[1]) && weightsAre(vertexB, 0.0f, 1.0f, 0.0f),
+          "ClosestOnTriangle: in the region of b, the point is b");
+    const ezse::ClosestToOrigin vertexC = ClosestOnMovedTriangle(1.0f, -3.0f, v);
+    Check(NearlyEqual(vertexC.point, v[2]) && weightsAre(vertexC, 0.0f, 0.0f, 1.0f),
+          "ClosestOnTriangle: in the region of c, the point is c");
+    const ezse::ClosestToOrigin edgeAb = ClosestOnMovedTriangle(-1.0f, 1.0f, v);
+    Check(NearlyEqual(edgeAb.point, {0.0f, 1.0f, 1.0f}) && weightsAre(edgeAb, 0.5f, 0.5f, 0.0f),
+          "ClosestOnTriangle: in the region of edge ab, a point on it without c");
+    const ezse::ClosestToOrigin edgeAc = ClosestOnMovedTriangle(1.0f, -1.0f, v);
+    Check(NearlyEqual(edgeAc.point, {1.0f, 1.0f, 0.0f}) && weightsAre(edgeAc, 0.5f, 0.0f, 0.5f),
+          "ClosestOnTriangle: in the region of edge ac, a point on it without b");
+    const ezse::ClosestToOrigin edgeBc = ClosestOnMovedTriangle(-2.0f, -2.0f, v);
+    Check(NearlyEqual(edgeBc.point, {-1.0f, 1.0f, -1.0f}) && weightsAre(edgeBc, 0.0f, 0.5f, 0.5f),
+          "ClosestOnTriangle: in the region of edge bc, a point on it without a");
+    const ezse::ClosestToOrigin face = ClosestOnMovedTriangle(-0.5f, -0.5f, v);
+    Check(NearlyEqual(face.point, {0.0f, 1.0f, 0.0f}) && weightsAre(face, 0.5f, 0.25f, 0.25f) &&
+              IsWeightedSum(face, v),
+          "ClosestOnTriangle: below the face, the point straight above the origin");
+
+    const ezse::ClosestToOrigin through = ezse::ClosestOnTriangle(
+        {-1.0f, 0.0f, -1.0f}, {2.0f, 0.0f, -1.0f}, {-1.0f, 0.0f, 2.0f});
+    Check(NearlyEqual(through.point, {0.0f, 0.0f, 0.0f}),
+          "ClosestOnTriangle: a triangle through the origin gives the origin");
+
+    // Slanted triangles in all directions: the point is a weighted sum with weights from 0 to 1,
+    // and no point of the triangle lies closer to the origin.
+    bool allClosest = true;
+    for (int i = 0; i < 27; ++i) {
+        const float x = static_cast<float>(i % 3) - 1.0f;
+        const float y = static_cast<float>(i / 3 % 3) - 1.0f;
+        const float z = static_cast<float>(i / 9) - 1.0f;
+        const ezse::Vec3 a = ezse::Vec3{x, y, z} * 1.3f + ezse::Vec3{0.2f, -0.4f, 0.7f};
+        const ezse::Vec3 b = a + ezse::Vec3{1.5f, 0.3f * x, -0.8f};
+        const ezse::Vec3 c = a + ezse::Vec3{-0.6f * y, 1.1f, 0.9f + 0.2f * z};
+        const ezse::ClosestToOrigin closest = ezse::ClosestOnTriangle(a, b, c);
+        bool inRange = true;
+        for (int k = 0; k < 3; ++k) {
+            inRange = inRange && closest.weights[static_cast<std::size_t>(k)] >= -0.0001f &&
+                      closest.weights[static_cast<std::size_t>(k)] <= 1.0001f;
+        }
+        bool noneCloser = true;
+        for (int u = 0; u <= 20; ++u) {
+            for (int w = 0; u + w <= 20; ++w) {
+                const ezse::Vec3 q = a + (b - a) * (static_cast<float>(u) / 20.0f) +
+                                     (c - a) * (static_cast<float>(w) / 20.0f);
+                noneCloser = noneCloser && ezse::Dot(closest.point, closest.point) <=
+                                               ezse::Dot(q, q) + 0.0001f;
+            }
+        }
+        allClosest = allClosest && inRange && noneCloser && IsWeightedSum(closest, {a, b, c});
+    }
+    Check(allClosest,
+          "ClosestOnTriangle: in 27 slanted triangles, no point of the triangle lies closer");
+
+    // Flat triangles: on a line, with two vertices at the same place, or all three.
+    const ezse::Vec3 left{-1.0f, 1.0f, 0.0f};
+    const ezse::Vec3 middle{0.0f, 1.0f, 0.0f};
+    const ezse::Vec3 right{1.0f, 1.0f, 0.0f};
+    const ezse::ClosestToOrigin onALine = ezse::ClosestOnTriangle(left, right, middle);
+    Check(NearlyEqual(onALine.point, middle) && IsWeightedSum(onALine, {left, right, middle}),
+          "ClosestOnTriangle: three vertices on a line are a segment");
+    const ezse::ClosestToOrigin twoSame = ezse::ClosestOnTriangle(left, left, right);
+    Check(NearlyEqual(twoSame.point, middle) && IsWeightedSum(twoSame, {left, left, right}),
+          "ClosestOnTriangle: two vertices at the same place are a segment");
+    const ezse::ClosestToOrigin allSame = ezse::ClosestOnTriangle(right, right, right);
+    Check(NearlyEqual(allSame.point, right) && IsWeightedSum(allSame, {right, right, right}),
+          "ClosestOnTriangle: three vertices at the same place are that point");
+}
+
+void TestClosestOnTetrahedron() {
+    // Below its base, the closest point is on that face, and the top gets weight 0.
+    const ezse::Vec3 a{-0.5f, 1.0f, -0.5f};
+    const ezse::Vec3 b{1.5f, 1.0f, -0.5f};
+    const ezse::Vec3 c{-0.5f, 1.0f, 1.5f};
+    const ezse::Vec3 top{0.0f, 3.0f, 0.0f};
+    const ezse::ClosestToOrigin base = ezse::ClosestOnTetrahedron(a, b, c, top);
+    Check(NearlyEqual(base.point, {0.0f, 1.0f, 0.0f}) && NearlyEqual(base.weights[0], 0.5f) &&
+              NearlyEqual(base.weights[1], 0.25f) && NearlyEqual(base.weights[2], 0.25f) &&
+              base.weights[3] == 0.0f,
+          "ClosestOnTetrahedron: below a face, a point on it, and 0 for the vertex across");
+    const ezse::ClosestToOrigin baseLast = ezse::ClosestOnTetrahedron(top, c, b, a);
+    Check(NearlyEqual(baseLast.point, {0.0f, 1.0f, 0.0f}) && baseLast.weights[0] == 0.0f &&
+              IsWeightedSum(baseLast, {top, c, b, a}),
+          "ClosestOnTetrahedron: the same with the vertices in another order");
+
+    // Around the origin: the origin itself, with all four weights above 0.
+    const ezse::Vec3 p{-1.0f, -1.0f, -1.0f};
+    const ezse::Vec3 q{3.0f, -1.0f, -1.0f};
+    const ezse::Vec3 r{-1.0f, 3.0f, -1.0f};
+    const ezse::Vec3 s{-1.0f, -1.0f, 3.0f};
+    const ezse::ClosestToOrigin inside = ezse::ClosestOnTetrahedron(p, q, r, s);
+    bool quarters = true;
+    for (const float weight : inside.weights) {
+        quarters = quarters && NearlyEqual(weight, 0.25f);
+    }
+    Check(NearlyEqual(inside.point, {0.0f, 0.0f, 0.0f}) && quarters,
+          "ClosestOnTetrahedron: inside, the origin, weighted from all four vertices");
+    const ezse::ClosestToOrigin mirrored = ezse::ClosestOnTetrahedron(p, r, q, s);
+    Check(NearlyEqual(mirrored.point, {0.0f, 0.0f, 0.0f}) && IsWeightedSum(mirrored, {p, r, q, s}),
+          "ClosestOnTetrahedron: inside, also with the vertices turned the other way around");
+
+    // Moved around the origin, so it falls in every kind of region: the point is a weighted sum,
+    // inside only with all weights above 0, and no point of the tetrahedron lies closer.
+    bool allClosest = true;
+    int insideCount = 0;
+    int outsideCount = 0;
+    for (int i = 0; i < 125; ++i) {
+        const ezse::Vec3 offset{static_cast<float>(i % 5) - 2.0f,
+                                static_cast<float>(i / 5 % 5) - 2.0f,
+                                static_cast<float>(i / 25) - 2.0f};
+        const ezse::Vec3 v0 = ezse::Vec3{-0.7f, -0.4f, -0.5f} + offset * 0.8f;
+        const ezse::Vec3 v1 = ezse::Vec3{1.3f, -0.2f, -0.3f} + offset * 0.8f;
+        const ezse::Vec3 v2 = ezse::Vec3{0.1f, 1.4f, -0.6f} + offset * 0.8f;
+        const ezse::Vec3 v3 = ezse::Vec3{0.2f, 0.3f, 1.2f} + offset * 0.8f;
+        const ezse::ClosestToOrigin closest = ezse::ClosestOnTetrahedron(v0, v1, v2, v3);
+        bool allAbove = true;
+        bool inRange = true;
+        for (const float weight : closest.weights) {
+            allAbove = allAbove && weight > 0.0f;
+            inRange = inRange && weight >= -0.0001f && weight <= 1.0001f;
+        }
+        const bool atOrigin = NearlyEqual(closest.point, {0.0f, 0.0f, 0.0f});
+        if (allAbove) {
+            ++insideCount;
+        } else {
+            ++outsideCount;
+        }
+        bool noneCloser = true;
+        for (int j = 0; j <= 8; ++j) {
+            for (int k = 0; j + k <= 8; ++k) {
+                for (int l = 0; j + k + l <= 8; ++l) {
+                    const ezse::Vec3 point = v0 + (v1 - v0) * (static_cast<float>(j) / 8.0f) +
+                                             (v2 - v0) * (static_cast<float>(k) / 8.0f) +
+                                             (v3 - v0) * (static_cast<float>(l) / 8.0f);
+                    noneCloser = noneCloser && ezse::Dot(closest.point, closest.point) <=
+                                                   ezse::Dot(point, point) + 0.0001f;
+                }
+            }
+        }
+        allClosest = allClosest && inRange && noneCloser && (!allAbove || atOrigin) &&
+                     IsWeightedSum(closest, {v0, v1, v2, v3});
+    }
+    Check(allClosest,
+          "ClosestOnTetrahedron: in 125 places, no point of the tetrahedron lies closer");
+    Check(insideCount > 0 && outsideCount > 50,
+          "ClosestOnTetrahedron: those places are a mix of inside and outside");
+
+    // Flat: four vertices in one plane, or all at the same place.
+    const ezse::Vec3 f0{-1.0f, 1.0f, -1.0f};
+    const ezse::Vec3 f1{1.0f, 1.0f, -1.0f};
+    const ezse::Vec3 f2{-1.0f, 1.0f, 1.0f};
+    const ezse::Vec3 f3{1.0f, 1.0f, 1.0f};
+    const ezse::ClosestToOrigin flat = ezse::ClosestOnTetrahedron(f0, f1, f2, f3);
+    Check(NearlyEqual(flat.point, {0.0f, 1.0f, 0.0f}) && IsWeightedSum(flat, {f0, f1, f2, f3}),
+          "ClosestOnTetrahedron: four vertices in one plane are a flat shape");
+    const ezse::ClosestToOrigin flatThrough =
+        ezse::ClosestOnTetrahedron(f0 - ezse::Vec3::Up, f1 - ezse::Vec3::Up,
+                                   f2 - ezse::Vec3::Up, f3 - ezse::Vec3::Up);
+    Check(NearlyEqual(flatThrough.point, {0.0f, 0.0f, 0.0f}),
+          "ClosestOnTetrahedron: a flat shape through the origin gives the origin");
+    const ezse::ClosestToOrigin allSame = ezse::ClosestOnTetrahedron(f3, f3, f3, f3);
+    Check(NearlyEqual(allSame.point, f3) && IsWeightedSum(allSame, {f3, f3, f3, f3}),
+          "ClosestOnTetrahedron: four vertices at the same place are that point");
+}
+
 void TestRaycastShape() {
     // Off center, so the two shapes give different hits.
     const ezse::Ray ray{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
@@ -1207,6 +1454,9 @@ int main() {
     TestRayWalkManyDirections();
     TestComputeBounds();
     TestCoreSupport();
+    TestClosestOnSegment();
+    TestClosestOnTriangle();
+    TestClosestOnTetrahedron();
     TestRaycastShape();
     TestSceneRaycast();
     TestSceneRotatedBox();
