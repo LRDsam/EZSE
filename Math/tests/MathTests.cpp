@@ -808,6 +808,22 @@ void TestAabbOverlaps() {
           "Overlaps: the order of the two boxes does not matter");
 }
 
+void TestAabbMerge() {
+    const ezse::Aabb low{.min = {-1.0f, 0.0f, 2.0f}, .max = {1.0f, 3.0f, 4.0f}};
+    const ezse::Aabb high{.min = {0.0f, -2.0f, 3.0f}, .max = {5.0f, 1.0f, 6.0f}};
+    const ezse::Aabb merged = ezse::Merge(low, high);
+    Check(NearlyEqual(merged.min, {-1.0f, -2.0f, 2.0f}) &&
+              NearlyEqual(merged.max, {5.0f, 3.0f, 6.0f}),
+          "Merge: on each axis the lowest min and the highest max, from either box");
+    const ezse::Aabb swapped = ezse::Merge(high, low);
+    Check(NearlyEqual(swapped.min, merged.min) && NearlyEqual(swapped.max, merged.max),
+          "Merge: the order of the two boxes does not matter");
+    const ezse::Aabb inner{.min = {0.0f, 1.0f, 2.5f}, .max = {0.5f, 2.0f, 3.0f}};
+    const ezse::Aabb around = ezse::Merge(low, inner);
+    Check(NearlyEqual(around.min, low.min) && NearlyEqual(around.max, low.max),
+          "Merge: a box inside another gives the outer one");
+}
+
 } // namespace
 
 int main() {
@@ -850,6 +866,7 @@ int main() {
     TestQuatToEuler();
     TestQuatRotate();
     TestAabbOverlaps();
+    TestAabbMerge();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

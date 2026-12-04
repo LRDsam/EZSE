@@ -14,4 +14,8 @@ struct Aabb {
 
 // True if a and b share at least one point; boxes that only touch count as overlapping.
 bool Overlaps(const Aabb& a, const Aabb& b);
+
+// The smallest Aabb around both a and b: on each axis the lowest min and the highest max.
+Aabb Merge(const Aabb& a, const Aabb& b);
+
 } // namespace ezse

@@ -47,6 +47,14 @@ public:
     std::optional<RaycastHit> Raycast(const Ray& ray, float maxDistance,
                                       const QueryFilter& filter = {}) const;
 
+    // The nearest place where shape, moved along direction (length 1) up to maxDistance (finite,
+    // in meters), first touches another shape, with its entity, or nothing. A shape it starts in
+    // gives a hit at distance 0, unless its core is inside: that shape is skipped with a warning.
+    // Changes nothing, so several threads may call it at once while no other function changes
+    // the scene.
+    std::optional<RaycastHit> ShapeCast(const Shape& shape, const Vec3& direction,
+                                        float maxDistance, const QueryFilter& filter = {}) const;
+
 private:
     // A place for a shape; it is reused after RemoveShape.
     struct Slot {

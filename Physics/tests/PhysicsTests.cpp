@@ -1812,6 +1812,172 @@ void TestSceneAgainstLoop() {
 
 } // namespace
 
+void TestSceneShapeCast() {
+    const ezse::Sphere ball{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
+    ezse::PhysicsScene empty(4.0f);
+    Check(!empty.ShapeCast(ball, ezse::Vec3::Right, 10.0f),
+          "ShapeCast: an empty scene has no hit");
+
+    // Far before near: the nearest is hit, with the point on its surface and the normal out of it.
+    ezse::PhysicsScene scene(4.0f);
+    scene.AddShape(ezse::Entity{8}, ezse::Sphere{.center = {8.0f, 0.0f, 0.0f}, .radius = 1.0f});
+    scene.AddShape(ezse::Entity{5}, ezse::Sphere{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f});
+    const std::optional<ezse::RaycastHit> hit = scene.ShapeCast(ball, ezse::Vec3::Right, 10.0f);
+    Check(hit && hit->entity == ezse::Entity{5}, "ShapeCast: of two shapes, the nearest is hit");
+    Check(hit && NearlyEqual(hit->distance, 3.5f, 0.001f) &&
+              NearlyEqual(hit->point, {4.0f, 0.0f, 0.0f}, 0.001f) &&
+              NearlyEqual(hit->normal, {-1.0f, 0.0f, 0.0f}, 0.001f),
+          "ShapeCast: the distance moved, the point on the shape hit, the normal out of it");
+    Check(!scene.ShapeCast(ball, ezse::Vec3::Right, 3.4f),
+          "ShapeCast: a shape beyond maxDistance is not hit");
+    Check(scene.ShapeCast(ball, ezse::Vec3::Right, 3.6f).has_value(),
+          "ShapeCast: a shape within maxDistance is hit");
+    Check(!scene.ShapeCast(ezse::Sphere{.center = {0.0f, 3.0f, 0.0f}, .radius = 0.5f},
+                           ezse::Vec3::Right, 10.0f),
+          "ShapeCast: shapes beside the way are not hit");
+
+    // Five cells further along, far outside the bounds of the shape at the start.
+    ezse::PhysicsScene distant(4.0f);
+    distant.AddShape(ezse::Entity{9}, ezse::Sphere{.center = {20.0f, 0.0f, 0.0f}, .radius = 1.0f});
+    const std::optional<ezse::RaycastHit> farHit = distant.ShapeCast(ball, ezse::Vec3::Right, 30.0f);
+    Check(farHit && farHit->entity == ezse::Entity{9} &&
+              NearlyEqual(farHit->distance, 18.5f, 0.001f),
+          "ShapeCast: a shape cells away along the way is hit");
+
+    // A capsule falling onto a floor.
+    ezse::PhysicsScene ground(4.0f);
+    ground.AddShape(ezse::Entity{2}, ezse::Box{.center = {0.0f, -0.05f, 0.0f},
+                                               .halfExtents = {10.0f, 0.05f, 10.0f}});
+    const ezse::Capsule body{.center = {2.0f, 3.0f, 1.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const std::optional<ezse::RaycastHit> landed =
+        ground.ShapeCast(body, {0.0f, -1.0f, 0.0f}, 10.0f);
+    Check(landed && NearlyEqual(landed->distance, 2.1f, 0.001f) &&
+              NearlyEqual(landed->point, {2.0f, 0.0f, 1.0f}, 0.001f) &&
+              NearlyEqual(landed->normal, ezse::Vec3::Up, 0.001f),
+          "ShapeCast: a capsule falling onto a floor lands on it");
+
+    // Its own collider overlaps where it starts, as a character's does.
+    ezse::PhysicsScene own(4.0f);
+    const ezse::Entity mover{1};
+    own.AddShape(mover, ezse::Sphere{.center = {0.3f, 0.0f, 0.0f}, .radius = 0.5f});
+    own.AddShape(ezse::Entity{5}, ezse::Sphere{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f});
+    const std::optional<ezse::RaycastHit> startHit = own.ShapeCast(ball, ezse::Vec3::Right, 10.0f);
+    Check(startHit && startHit->entity == mover && startHit->distance == 0.0f &&
+              NearlyEqual(startHit->normal, {-1.0f, 0.0f, 0.0f}, 0.001f) &&
+              NearlyEqual(startHit->point, {-0.2f, 0.0f, 0.0f}, 0.001f),
+          "ShapeCast: starting in a shape, a hit at 0 with the way out from ComputeDistance");
+    const std::optional<ezse::RaycastHit> filtered =
+        own.ShapeCast(ball, ezse::Vec3::Right, 10.0f, {.ignoredEntity = mover});
+    Check(filtered && filtered->entity == ezse::Entity{5},
+          "ShapeCast: a filter skips the shapes of the one that moves");
+
+    // With its core inside a box, that box is skipped (with a warning in the log), and what lies
+    // beyond it is still hit.
+    ezse::PhysicsScene deep(4.0f);
+    deep.AddShape(ezse::Entity{3}, ezse::Box{.center = {0.0f, 0.0f, 0.0f},
+                                             .halfExtents = {1.0f, 1.0f, 1.0f}});
+    deep.AddShape(ezse::Entity{5}, ezse::Sphere{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f});
+    std::cout << "(the warning below is expected)\n";
+    const std::optional<ezse::RaycastHit> past = deep.ShapeCast(ball, ezse::Vec3::Right, 10.0f);
+    Check(past && past->entity == ezse::Entity{5} && NearlyEqual(past->distance, 3.5f, 0.001f),
+          "ShapeCast: a shape with the core inside it is skipped");
+}
+
+void TestSceneShapeCastAgainstLoop() {
+    // Many shapes and casts, each cast compared with CastCores against every shape on its own.
+    std::mt19937 engine(41);
+    const auto random = [&engine](float low, float high) {
+        return low + (high - low) * static_cast<float>(engine() % 10000) / 10000.0f;
+    };
+    const auto randomPoint = [&random]() {
+        const float x = random(-15.0f, 15.0f);
+        const float y = random(-15.0f, 15.0f);
+        const float z = random(-15.0f, 15.0f);
+        return ezse::Vec3{x, y, z};
+    };
+    const auto randomRotation = [&]() {
+        return ezse::AxisAngle(ezse::Normalize(randomPoint()), random(-3.0f, 3.0f));
+    };
+
+    ezse::PhysicsScene scene(4.0f);
+    std::vector<ezse::Shape> shapes;
+    for (std::uint32_t i = 0; i < 150; ++i) {
+        const ezse::Vec3 center = randomPoint();
+        ezse::Shape shape;
+        switch (engine() % 3) {
+        case 0:
+            shape = ezse::Sphere{.center = center, .radius = random(0.2f, 2.0f)};
+            break;
+        case 1: {
+            const float x = random(0.2f, 2.0f);
+            const float y = random(0.2f, 2.0f);
+            const float z = random(0.2f, 2.0f);
+            shape = ezse::Box{
+                .center = center, .halfExtents = {x, y, z}, .rotation = randomRotation()};
+            break;
+        }
+        default: {
+            const float halfHeight = random(0.0f, 2.0f);
+            const float radius = random(0.2f, 1.0f);
+            shape = ezse::Capsule{.center = center,
+                                  .halfHeight = halfHeight,
+                                  .radius = radius,
+                                  .rotation = randomRotation()};
+            break;
+        }
+        }
+        // The entity is the index plus 1, so a hit says which shape it was.
+        scene.AddShape(ezse::Entity{i + 1}, shape);
+        shapes.push_back(shape);
+    }
+
+    bool allSame = true;
+    int hitCount = 0;
+    int missCount = 0;
+    int castCount = 0;
+    while (castCount < 300) {
+        const ezse::Capsule body{.center = randomPoint(),
+                                 .halfHeight = 0.6f,
+                                 .radius = 0.3f,
+                                 .rotation = randomRotation()};
+        const ezse::Vec3 direction = ezse::Normalize(randomPoint());
+        const float maxDistance = random(1.0f, 10.0f);
+
+        std::optional<ezse::CoreCast> nearest;
+        std::uint32_t nearestEntity = 0;
+        bool startsInside = false;
+        for (std::uint32_t i = 0; i < shapes.size(); ++i) {
+            const std::optional<ezse::CoreCast> cast =
+                ezse::CastCores(body, direction, maxDistance, shapes[i]);
+            if (cast && cast->distance == 0.0f) {
+                startsInside = true;
+            }
+            if (cast && (!nearest || cast->distance < nearest->distance)) {
+                nearest = cast;
+                nearestEntity = i + 1;
+            }
+        }
+        // Starting inside is checked above; here only casts that start free.
+        if (startsInside || ezse::Length(direction) == 0.0f) {
+            continue;
+        }
+        ++castCount;
+
+        const std::optional<ezse::RaycastHit> hit = scene.ShapeCast(body, direction, maxDistance);
+        if (nearest) {
+            ++hitCount;
+            allSame = allSame && hit && hit->entity == ezse::Entity{nearestEntity} &&
+                      NearlyEqual(hit->distance, nearest->distance, 0.0001f);
+        } else {
+            ++missCount;
+            allSame = allSame && !hit;
+        }
+    }
+    Check(allSame,
+          "ShapeCast: 300 casts through 150 shapes hit what a loop over all of them hits");
+    Check(hitCount > 50 && missCount > 50, "ShapeCast: those casts are a mix of hits and misses");
+}
+
 int main() {
     TestRaycastSphere();
     TestRaycastBox();
@@ -1845,6 +2011,8 @@ int main() {
     TestSceneSetShape();
     TestSceneRemoveShape();
     TestSceneAgainstLoop();
+    TestSceneShapeCast();
+    TestSceneShapeCastAgainstLoop();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;
