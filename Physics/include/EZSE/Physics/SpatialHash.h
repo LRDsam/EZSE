@@ -32,8 +32,10 @@ public:
     void Remove(std::uint32_t id);
 
     // Clears out and fills it with every id whose Aabb overlaps bounds (touching counts), each
-    // once. The cells only make it fast: an id that shares a cell without overlapping is left out.
-    void Query(const Aabb& bounds, std::vector<std::uint32_t>& out);
+    // once, from low to high. The cells only make it fast: an id that shares a cell without
+    // overlapping is left out. Changes nothing, so several threads may query at once while no
+    // other function changes the hash.
+    void Query(const Aabb& bounds, std::vector<std::uint32_t>& out) const;
 
     class RayWalk;
 
@@ -62,14 +64,12 @@ private:
     struct Entry {
         Aabb bounds;              // for the overlap test in Query
         CellRange cells;          // where the id is, so Move and Remove only touch these cells
-        std::uint32_t stamp = 0;  // the last query that took this id; 0 is none
         bool inserted = false;    // false before Insert and after Remove
     };
 
     float m_cellSize = 0.0f;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> m_cells; // key: KeyOf(cell)
     std::vector<Entry> m_entries; // index: id
-    std::uint32_t m_queryStamp = 0; // one higher for each query
 
     Cell CellOf(const Vec3& position) const;            // floor(position / m_cellSize) per axis
     CellRange CellsOf(const Aabb& bounds) const;        // CellOf(min) and CellOf(max)

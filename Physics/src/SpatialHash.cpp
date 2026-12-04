@@ -26,7 +26,6 @@ void SpatialHash::Insert(std::uint32_t id, const Aabb& bounds) {
     }
     const CellRange cells = CellsOf(bounds);
     AddToCells(id, cells);
-    // A fresh Entry, so stamp is 0 again: no query has seen this id since it came back.
     m_entries[id] = Entry{
         .bounds = bounds,
         .cells = cells,
@@ -54,17 +53,8 @@ void SpatialHash::Remove(std::uint32_t id) {
     entry.inserted = false;
 }
 
-void SpatialHash::Query(const Aabb& bounds, std::vector<std::uint32_t>& out) {
+void SpatialHash::Query(const Aabb& bounds, std::vector<std::uint32_t>& out) const {
     out.clear();
-    ++m_queryStamp;
-    if (m_queryStamp == 0) {
-        // The counter went round: an old stamp could now equal the new one, and 0 means "not
-        // seen". Start again from a clean slate, once every few billion queries.
-        for (Entry& entry : m_entries) {
-            entry.stamp = 0;
-        }
-        m_queryStamp = 1;
-    }
 
     const CellRange cells = CellsOf(bounds);
     for (std::int32_t x = cells.min.x; x <= cells.max.x; ++x) {
@@ -76,12 +66,7 @@ void SpatialHash::Query(const Aabb& bounds, std::vector<std::uint32_t>& out) {
                     continue;
                 }
                 for (const std::uint32_t id : cell->second) {
-                    Entry& entry = m_entries[id];
-                    // Stamped before the overlap test, so an id in several cells is tested once.
-                    if (entry.stamp == m_queryStamp) {
-                        continue;
-                    }
-                    entry.stamp = m_queryStamp;
+                    const Entry& entry = m_entries[id];
                     if (Overlaps(entry.bounds, bounds)) {
                         out.push_back(id);
                     }
@@ -89,6 +74,11 @@ void SpatialHash::Query(const Aabb& bounds, std::vector<std::uint32_t>& out) {
             }
         }
     }
+    // An id in several cells was added once for each of them. Sorting puts those copies next to
+    // each other, so unique can keep one; writing only to out keeps the hash unchanged.
+    std::sort(out.begin(), out.end());
+    const auto last = std::unique(out.begin(), out.end());
+    out.erase(last, out.end());
 }
 
 SpatialHash::RayWalk SpatialHash::WalkRay(const Ray& ray, float maxDistance) const {

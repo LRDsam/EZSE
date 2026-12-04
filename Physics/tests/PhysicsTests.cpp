@@ -394,10 +394,10 @@ ezse::Aabb BoxAround(const ezse::Vec3& center, float half) {
 
 // The ids of a query, sorted: a test compares them without caring in which order the hash finds
 // them.
-Ids SortedQuery(ezse::SpatialHash& hash, const ezse::Aabb& bounds) {
+// Query on a const hash, without sorting afterwards: it gives the ids from low to high itself.
+Ids SortedQuery(const ezse::SpatialHash& hash, const ezse::Aabb& bounds) {
     Ids ids;
     hash.Query(bounds, ids);
-    std::sort(ids.begin(), ids.end());
     return ids;
 }
 
@@ -436,6 +436,14 @@ void TestSpatialHashManyCells() {
           "SpatialHash: an id in several cells is found once");
     Check(SortedQuery(hash, BoxAround({13.0f, 1.0f, 0.0f}, 0.5f)) == Ids{3},
           "SpatialHash: an id in several cells is found from its far end");
+
+    // More walls across the same cells, inserted out of order: each once, from low to high.
+    hash.Insert(7, ezse::Aabb{.min = {-6.0f, 0.0f, 1.0f}, .max = {14.0f, 3.0f, 1.2f}});
+    hash.Insert(1, ezse::Aabb{.min = {-6.0f, 0.0f, 2.0f}, .max = {14.0f, 3.0f, 2.2f}});
+    hash.Insert(5, ezse::Aabb{.min = {-6.0f, 0.0f, -1.2f}, .max = {14.0f, 3.0f, -1.0f}});
+    Check(SortedQuery(hash, ezse::Aabb{.min = {-10.0f, -1.0f, -2.0f},
+                                       .max = {20.0f, 4.0f, 3.0f}}) == Ids{1, 3, 5, 7},
+          "SpatialHash: several ids in several cells, each once and from low to high");
 }
 
 void TestSpatialHashNegative() {
