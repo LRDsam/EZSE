@@ -1349,6 +1349,164 @@ void TestComputeDistance() {
           "ComputeDistance: 20 km from the origin, the same answer");
 }
 
+// How far apart the cores of two shapes are; 0 when they touch or overlap.
+float CoreGap(const ezse::Shape& a, const ezse::Shape& b) {
+    const std::optional<ezse::CoreDistance> cores = ezse::ComputeCoreDistance(a, b);
+    return cores ? ezse::Length(cores->pointA - cores->pointB) : 0.0f;
+}
+
+void TestCastCores() {
+    // A sphere straight at a sphere: it stops where they touch, never past it.
+    const ezse::Sphere ball{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
+    const ezse::Sphere target{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
+    const std::optional<ezse::CoreCast> headOn =
+        ezse::CastCores(ball, ezse::Vec3::Right, 10.0f, target);
+    Check(headOn && NearlyEqual(headOn->distance, 3.5f, 0.001f) && headOn->distance <= 3.5f &&
+              NearlyEqual(headOn->pointA, {headOn->distance, 0.0f, 0.0f}) &&
+              NearlyEqual(headOn->pointB, target.center),
+          "CastCores: a sphere at a sphere stops where they touch, with a moved along");
+
+    // Off center: the centers touch at 1.5 apart, 0.9 of it across the way.
+    const ezse::Sphere high{.center = {0.0f, 0.9f, 0.0f}, .radius = 0.5f};
+    const std::optional<ezse::CoreCast> offCenter =
+        ezse::CastCores(high, ezse::Vec3::Right, 10.0f, target);
+    Check(offCenter && NearlyEqual(offCenter->distance, 3.8f, 0.001f),
+          "CastCores: off center, a sphere goes on until the curves meet");
+
+    // Away from it, or not far enough: no hit.
+    Check(!ezse::CastCores(ball, {-1.0f, 0.0f, 0.0f}, 10.0f, target),
+          "CastCores: moving away never hits");
+    Check(!ezse::CastCores(ball, ezse::Vec3::Up, 10.0f, target),
+          "CastCores: moving past it never hits");
+    Check(!ezse::CastCores(ball, ezse::Vec3::Right, 3.4f, target),
+          "CastCores: a hit beyond maxDistance is no hit");
+    Check(ezse::CastCores(ball, ezse::Vec3::Right, 3.6f, target).has_value(),
+          "CastCores: a hit within maxDistance is a hit");
+
+    // A capsule onto the face, an edge and a corner of a box.
+    const ezse::Box box{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    const ezse::Capsule falling{.center = {0.2f, 5.0f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const std::optional<ezse::CoreCast> face =
+        ezse::CastCores(falling, {0.0f, -1.0f, 0.0f}, 10.0f, box);
+    Check(face && NearlyEqual(face->distance, 3.1f, 0.001f) &&
+              NearlyEqual(face->pointA, {0.2f, 1.3f, -0.1f}, 0.001f) &&
+              NearlyEqual(face->pointB, {0.2f, 1.0f, -0.1f}, 0.001f),
+          "CastCores: a capsule falling onto the face of a box");
+
+    // Lying along z, 0.2 above the top: its side meets the edge at x = 1, y = 1.
+    const ezse::Capsule lying{
+        .center = {5.0f, 1.2f, 0.0f},
+        .halfHeight = 0.6f,
+        .radius = 0.3f,
+        .rotation = ezse::AxisAngle(ezse::Vec3::Right, std::numbers::pi_v<float> / 2.0f)};
+    const std::optional<ezse::CoreCast> edge =
+        ezse::CastCores(lying, {-1.0f, 0.0f, 0.0f}, 10.0f, box);
+    Check(edge && NearlyEqual(edge->distance, 5.0f - 1.0f - std::sqrt(0.05f), 0.001f) &&
+              NearlyEqual(edge->pointB.x, 1.0f, 0.001f) &&
+              NearlyEqual(edge->pointB.y, 1.0f, 0.001f),
+          "CastCores: a lying capsule against an edge of a box");
+
+    // Its bottom end 0.2 beside a corner on two axes, moving along the third.
+    const ezse::Capsule beside{.center = {1.2f, 1.8f, 5.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const std::optional<ezse::CoreCast> corner =
+        ezse::CastCores(beside, {0.0f, 0.0f, -1.0f}, 10.0f, box);
+    Check(corner && NearlyEqual(corner->distance, 3.9f, 0.001f) &&
+              NearlyEqual(corner->pointB, {1.0f, 1.0f, 1.0f}, 0.001f),
+          "CastCores: a capsule against a corner of a box");
+
+    // Grazing along the top edge of a box: 1 mm into the radius hits, 1 mm past it misses.
+    const ezse::Box ahead{.center = {5.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    const std::optional<ezse::CoreCast> graze = ezse::CastCores(
+        ezse::Sphere{.center = {0.0f, 1.499f, 0.0f}, .radius = 0.5f}, ezse::Vec3::Right, 10.0f,
+        ahead);
+    const float grazeX = 4.0f - std::sqrt(0.25f - 0.499f * 0.499f);
+    Check(graze && NearlyEqual(graze->distance, grazeX, 0.003f) && graze->distance <= grazeX,
+          "CastCores: grazing an edge just within the radius hits it");
+    Check(!ezse::CastCores(ezse::Sphere{.center = {0.0f, 1.501f, 0.0f}, .radius = 0.5f},
+                           ezse::Vec3::Right, 10.0f, ahead),
+          "CastCores: grazing an edge just outside the radius misses it");
+
+    // Already touching, or the cores overlapping: a hit at distance 0.
+    const std::optional<ezse::CoreCast> touching = ezse::CastCores(
+        ezse::Sphere{.center = {4.0f, 0.0f, 0.0f}, .radius = 0.5f}, ezse::Vec3::Right, 10.0f,
+        target);
+    Check(touching && touching->distance == 0.0f,
+          "CastCores: already within the radii, a hit at distance 0");
+    const std::optional<ezse::CoreCast> inside = ezse::CastCores(
+        ezse::Capsule{.center = {0.0f, 0.0f, 0.0f}, .halfHeight = 2.0f, .radius = 0.3f},
+        ezse::Vec3::Right, 10.0f, box);
+    Check(inside && inside->distance == 0.0f,
+          "CastCores: with the cores overlapping, a hit at distance 0");
+
+    // A turned capsule from many places around a turned box, in many directions, compared with
+    // small steps along the way: on a hit the cores touch there and nowhere before; on a miss
+    // they never come within the radii.
+    const ezse::Box turnedBox{
+        .center = {0.5f, -0.25f, 1.0f},
+        .halfExtents = {1.0f, 0.5f, 0.75f},
+        .rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f)};
+    const float radius = 0.3f;
+    const float maxDistance = 6.0f;
+    bool allRight = true;
+    int hitCount = 0;
+    int missCount = 0;
+    int mostIterations = 0;
+    for (int i = 0; i < 200; ++i) {
+        // Spread over a sphere of 3.5 m around the box, so every cast starts apart.
+        const float t = (static_cast<float>(i) + 0.5f) / 200.0f;
+        const float height = 1.0f - 2.0f * t;
+        const float around = 2.39996f * static_cast<float>(i);
+        const float across = std::sqrt(1.0f - height * height);
+        const ezse::Vec3 start =
+            turnedBox.center +
+            ezse::Vec3{across * std::cos(around), height, across * std::sin(around)} * 3.5f;
+        const ezse::Vec3 aside{std::sin(1.7f * static_cast<float>(i)),
+                               std::cos(2.3f * static_cast<float>(i)),
+                               std::sin(0.9f * static_cast<float>(i))};
+        const ezse::Vec3 direction = ezse::Normalize(turnedBox.center - start + aside * 1.5f);
+        const ezse::Capsule capsule{
+            .center = start,
+            .halfHeight = 0.6f,
+            .radius = radius,
+            .rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{0.3f, -1.0f, 0.5f}),
+                                        0.3f * static_cast<float>(i))};
+        const auto movedBy = [&capsule, &direction](float distance) {
+            ezse::Capsule moved = capsule;
+            moved.center = capsule.center + direction * distance;
+            return moved;
+        };
+
+        const std::optional<ezse::CoreCast> cast =
+            ezse::CastCores(capsule, direction, maxDistance, turnedBox);
+        if (!cast) {
+            ++missCount;
+            for (float distance = 0.0f; distance <= maxDistance; distance += 0.01f) {
+                allRight = allRight && CoreGap(movedBy(distance), turnedBox) >= radius - 0.001f;
+            }
+            continue;
+        }
+        ++hitCount;
+        mostIterations = std::max(mostIterations, cast->iterations);
+        const ezse::Capsule atHit = movedBy(cast->distance);
+        const float gapAtHit = CoreGap(atHit, turnedBox);
+        allRight = allRight && cast->distance > 0.0f && cast->distance <= maxDistance &&
+                   gapAtHit >= radius - 0.001f && gapAtHit <= radius + 0.001f &&
+                   DistanceToSegment(cast->pointA, CapsuleEnd(atHit, -1.0f),
+                                     CapsuleEnd(atHit, 1.0f)) < 0.001f &&
+                   DistanceToBox(cast->pointB, turnedBox) < 0.001f;
+        for (float distance = 0.0f; distance < cast->distance; distance += 0.01f) {
+            allRight = allRight && CoreGap(movedBy(distance), turnedBox) >= radius - 0.001f;
+        }
+    }
+    Check(allRight,
+          "CastCores: from 200 places, a hit is where the cores first touch, a miss never does");
+    Check(hitCount > 50 && missCount > 50,
+          "CastCores: those casts are a mix of hits and misses");
+    // Mostly 4 to 6; the most there is 10.
+    Check(mostIterations <= 15,
+          "CastCores: there, a cast takes at most 15 support points of 33");
+}
+
 void TestRaycastShape() {
     // Off center, so the two shapes give different hits.
     const ezse::Ray ray{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
@@ -1678,6 +1836,7 @@ int main() {
     TestClosestOnTetrahedron();
     TestComputeCoreDistance();
     TestComputeDistance();
+    TestCastCores();
     TestRaycastShape();
     TestSceneRaycast();
     TestSceneRotatedBox();

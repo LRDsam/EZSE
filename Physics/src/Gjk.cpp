@@ -30,6 +30,10 @@ constexpr float c_touchingDistanceSquared = 1e-10f;
 // Relative to the sides, so it holds for any size.
 constexpr float c_flatSineSquared = 1e-8f;
 
+// A cast stops once the cores come within the sum of the radii plus 0.1 mm. Absolute, unlike the
+// tolerance of the distance: at that moment the cores are always about the radii apart, never far.
+constexpr float c_castTolerance = 1e-4f;
+
 // The faces of a tetrahedron a, b, c, d as indices: three vertices, then the one across from them.
 constexpr std::array<std::array<std::size_t, 4>, 4> c_tetrahedronFaces{{
     {0, 1, 2, 3},
@@ -286,6 +290,112 @@ std::optional<CoreDistance> ComputeCoreDistance(const Shape& a, const Shape& b) 
     }
     // Rounding kept GJK from settling; the best answer so far is still a valid upper bound.
     return coreDistance;
+}
+
+std::optional<CoreCast> CastCores(const Shape& a, const Vec3& direction, float maxDistance,
+                                  const Shape& b) {
+    // GJK along a ray (van den Bergen): a moved over distance along direction is a plus that
+    // offset, so a point w of the Minkowski difference a - b of the unmoved cores is
+    // w + direction * distance for the moved ones. v is the point of that difference closest to
+    // the origin, so pointA - pointB on the moved cores, from b towards a. Whenever a support
+    // point shows the cores are further apart than the radii, distance moves up to where they
+    // would touch on its plane, which is never past where a first touches b.
+    const float radius = ConvexRadius(a) + ConvexRadius(b);
+
+    // Any point of a - b will do to start with. The simplex keeps the points of the unmoved a.
+    Vec3 onA = CoreSupport(a, direction);
+    Vec3 onB = CoreSupport(b, -direction);
+    Vec3 v = onA - onB;
+    std::array<SimplexVertex, 4> simplex;
+    simplex[0] = SimplexVertex{.w = v, .onA = onA, .onB = onB};
+    int simplexCount = 1;
+
+    // The answer so far, which is also what a stop returns; its distance is how far a has moved.
+    // The first support point counts too.
+    CoreCast coreCast{.distance = 0.0f, .pointA = onA, .pointB = onB, .iterations = 1};
+    if (Length(v) <= radius + c_castTolerance) {
+        return coreCast;
+    }
+
+    for (int i = 0; i < c_maxIterations; ++i) {
+        // The point of a - b furthest along -v, as in ComputeCoreDistance.
+        onA = CoreSupport(a, -v);
+        onB = CoreSupport(b, v);
+        ++coreCast.iterations;
+        const Vec3 w = onA - onB;
+
+        // Dot(v, w + offset) / |v| is a lower bound of how far apart the moved cores are. While
+        // that is more than the radii, a can move on, up to where the plane through this point
+        // lies the radii from it.
+        bool moved = false;
+        const float gap = Dot(v, w + direction * coreCast.distance) - radius * Length(v);
+        if (gap > 0.0f) {
+            // v points from b towards a: moving along it, or across it, never closes the gap.
+            const float closing = Dot(v, direction);
+            if (closing >= 0.0f) {
+                return std::nullopt;
+            }
+            coreCast.distance -= gap / closing;
+            if (coreCast.distance > maxDistance) {
+                return std::nullopt;
+            }
+            moved = true;
+        }
+
+        simplex[simplexCount] = SimplexVertex{.w = w, .onA = onA, .onB = onB};
+        ++simplexCount;
+
+        // The vertices as points of the difference of the moved cores.
+        const Vec3 offset = direction * coreCast.distance;
+        ClosestToOrigin closest;
+        switch (simplexCount) {
+        case 2:
+            closest = ClosestOnSegment(simplex[0].w + offset, simplex[1].w + offset);
+            break;
+        case 3:
+            closest = ClosestOnTriangle(simplex[0].w + offset, simplex[1].w + offset,
+                                        simplex[2].w + offset);
+            break;
+        case 4:
+            // With the origin inside, the cores overlap here: closest is then the origin with all
+            // four weights above 0, and the test at the end of the round gives the hit.
+            closest = ClosestOnTetrahedron(simplex[0].w + offset, simplex[1].w + offset,
+                                           simplex[2].w + offset, simplex[3].w + offset);
+            break;
+        }
+
+        // As in ComputeCoreDistance, but only while a stays where it was: after moving, v belongs
+        // to another place, and the new one may well be further away.
+        if (!moved && Dot(closest.point, closest.point) >= Dot(v, v)) {
+            return coreCast;
+        }
+
+        // Keep the vertices the closest point uses, as in ComputeCoreDistance. The point on a
+        // gets the offset, because a has moved.
+        Vec3 pointA{};
+        Vec3 pointB{};
+        int keptCount = 0;
+        for (int j = 0; j < simplexCount; ++j) {
+            const float weight = closest.weights[j];
+            if (weight > 0.0f) {
+                pointA = pointA + simplex[j].onA * weight;
+                pointB = pointB + simplex[j].onB * weight;
+                simplex[keptCount] = simplex[j];
+                ++keptCount;
+            }
+        }
+        simplexCount = keptCount;
+        coreCast.pointA = pointA + offset;
+        coreCast.pointB = pointB;
+        v = closest.point;
+
+        if (Length(v) <= radius + c_castTolerance) {
+            return coreCast;
+        }
+    }
+    // Rounding kept GJK from settling. distance only ever grows up to a plane between the cores,
+    // so a stops short of b rather than passing through it.
+    return coreCast;
 }
 
 } // namespace ezse

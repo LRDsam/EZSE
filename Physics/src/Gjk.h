@@ -23,6 +23,15 @@ struct CoreDistance {
     int iterations;  // how many support points GJK asked for
 };
 
+// Where the cores of two shapes first come within the sum of their radii, when a moves along
+// direction, found by GJK along a ray.
+struct CoreCast {
+    float distance;  // how far a moved, in meters
+    Vec3 pointA;     // on the core of a, at its place after moving
+    Vec3 pointB;     // on the core of b
+    int iterations;  // how many support points GJK asked for
+};
+
 ClosestToOrigin ClosestOnSegment(const Vec3& a, const Vec3& b);
 ClosestToOrigin ClosestOnTriangle(const Vec3& a, const Vec3& b, const Vec3& c);
 
@@ -31,5 +40,9 @@ ClosestToOrigin ClosestOnTetrahedron(const Vec3& a, const Vec3& b, const Vec3& c
 
 // Empty when the cores touch or overlap.
 std::optional<CoreDistance> ComputeCoreDistance(const Shape& a, const Shape& b);
+
+// direction has length 1. Empty when a does not touch b within maxDistance.
+std::optional<CoreCast> CastCores(const Shape& a, const Vec3& direction, float maxDistance,
+                                  const Shape& b);
 
 } // namespace ezse
