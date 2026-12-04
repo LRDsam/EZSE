@@ -274,6 +274,12 @@ void ColliderDrawSystem::Update(ezse::World& world, float) {
                                 box->halfExtents + ezse::Vec3{margin, margin, margin},
                                 box->rotation,
                                 color);
+        } else if (const ezse::Capsule* capsule = std::get_if<ezse::Capsule>(&shape)) {
+            m_debugDraw.DrawCapsule(capsule->center,
+                                    capsule->halfHeight,
+                                    capsule->radius + margin,
+                                    capsule->rotation,
+                                    color);
         }
     }
 }
@@ -328,6 +334,73 @@ void RaycastSystem::Update(ezse::World& world, float) {
         m_debugDraw.DrawSphere(hit->point, 0.05f, hitColor, duration);
         m_debugDraw.DrawLine(hit->point, hit->point + hit->normal * 0.5f, normalColor, duration);
         ezse::LogInfo("The ray hit entity {} at {:.2f} m", hit->entity.id, hit->distance);
+    }
+}
+
+// A right click sweeps an upright capsule the size of a player (0.3 m radius, 1.8 m tall) from
+// the camera along the view, to see where it would stop. Grey where it starts, a yellow line for
+// the path of its center; on a hit red where it stops, with the point and the normal; on a miss
+// yellow at the end of the way. Stays for a few seconds, like the ray. Does nothing while the
+// debug UI is on.
+class ShapeCastSystem : public ezse::System {
+public:
+    ShapeCastSystem(const ezse::InputState& input, const ezse::DebugUI& debugUI,
+                    const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw);
+
+protected:
+    void Update(ezse::World& world, float deltaTime) override;
+
+private:
+    const ezse::InputState& m_input;
+    const ezse::DebugUI& m_debugUI;
+    const ezse::PhysicsScene& m_scene;
+    ezse::DebugDraw& m_debugDraw;
+};
+
+ShapeCastSystem::ShapeCastSystem(const ezse::InputState& input, const ezse::DebugUI& debugUI,
+                                 const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw) :
+    m_input(input), m_debugUI(debugUI), m_scene(scene), m_debugDraw(debugDraw) {}
+
+void ShapeCastSystem::Update(ezse::World& world, float) {
+    if (m_debugUI.IsVisible() || !m_input.WasPressed(ezse::MouseButton::Right)) {
+        return;
+    }
+    const float maxDistance = 20.0f; // meters
+    const float duration = 5.0f;     // seconds
+    const ezse::Vec3 startColor{0.6f, 0.6f, 0.6f};
+    const ezse::Vec3 pathColor{1.0f, 1.0f, 0.0f};
+    const ezse::Vec3 hitColor{1.0f, 0.0f, 0.0f};
+    const ezse::Vec3 normalColor{0.0f, 1.0f, 1.0f};
+
+    for (const ezse::Entity entity : GetEntities()) {
+        const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
+        // Upright whichever way the camera looks, as a character stands; a camera looks along
+        // its own -Z.
+        const ezse::Capsule body{
+            .center = transform.position, .halfHeight = 0.6f, .radius = 0.3f};
+        const ezse::Vec3 direction = ezse::Rotate(transform.rotation, ezse::Vec3::Forward);
+        const auto drawBody = [this, &body, duration](const ezse::Vec3& center,
+                                                      const ezse::Vec3& color) {
+            m_debugDraw.DrawCapsule(center, body.halfHeight, body.radius, body.rotation, color,
+                                    duration);
+        };
+        drawBody(body.center, startColor);
+
+        const std::optional<ezse::RaycastHit> hit =
+            m_scene.ShapeCast(body, direction, maxDistance);
+        if (!hit) {
+            const ezse::Vec3 end = body.center + direction * maxDistance;
+            m_debugDraw.DrawLine(body.center, end, pathColor, duration);
+            drawBody(end, pathColor);
+            ezse::LogInfo("The capsule hit nothing within {:.0f} m", maxDistance);
+            continue;
+        }
+        const ezse::Vec3 stop = body.center + direction * hit->distance;
+        m_debugDraw.DrawLine(body.center, stop, pathColor, duration);
+        drawBody(stop, hitColor);
+        m_debugDraw.DrawSphere(hit->point, 0.05f, hitColor, duration);
+        m_debugDraw.DrawLine(hit->point, hit->point + hit->normal * 0.5f, normalColor, duration);
+        ezse::LogInfo("The capsule hit entity {} after {:.2f} m", hit->entity.id, hit->distance);
     }
 }
 
@@ -434,9 +507,17 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     world.AddComponent(floor, ezse::Transform{.position = {0.0f, -2.55f, 0.0f}});
     world.AddComponent(floor, ezse::Collider{ezse::Box{.halfExtents = {5.95f, 0.05f, 5.95f}}});
 
+    // A capsule the size of a player standing on the floor, behind and to the right of the orange
+    // cube: only a collider, so its green lines are all there is of it. Something to sweep a
+    // capsule against, as two characters will.
+    const ezse::Entity standing = world.CreateEntity();
+    world.AddComponent(standing, ezse::Transform{.position = {3.0f, -1.6f, -1.5f}});
+    world.AddComponent(standing,
+                       ezse::Collider{ezse::Capsule{.halfHeight = 0.6f, .radius = 0.3f}});
+
     // A ray logs the id of what it hits; this tells which is which.
-    ezse::LogInfo("Colliders: monkey {}, cube {}, orange cube {}, floor {}",
-                  monkey.id, cube.id, orangeCube.id, floor.id);
+    ezse::LogInfo("Colliders: monkey {}, cube {}, orange cube {}, floor {}, capsule {}",
+                  monkey.id, cube.id, orangeCube.id, floor.id, standing.id);
 
     // The sun: a white directional light, turned so it shines in the direction (-0.5, -1, -0.7),
     // like the light that Sandbox set by hand before.
@@ -516,6 +597,13 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
                                    engine.GetDebugUI(),
                                    world.GetResource<ezse::PhysicsScene>(),
                                    engine.GetDebugDraw());
+    // The same for a sweep, on the right mouse button.
+    world.AddSystem<ShapeCastSystem>(ezse::PresentationGroup::Update,
+                                     ezse::MakeSignature<ezse::Transform, CameraController>(),
+                                     engine.GetFrameInput(),
+                                     engine.GetDebugUI(),
+                                     world.GetResource<ezse::PhysicsScene>(),
+                                     engine.GetDebugDraw());
     // In PreUpdate, after the PhysicsSyncSystem that the Engine has already added there.
     world.AddSystem<ColliderDrawSystem>(ezse::SimulationGroup::PreUpdate,
                                         ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
