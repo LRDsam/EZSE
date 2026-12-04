@@ -1,8 +1,10 @@
 #pragma once
 
 #include "EZSE/Math/Vec3.h"
+#include "EZSE/Physics/Shapes.h"
 
 #include <array>
+#include <optional>
 
 namespace ezse {
 
@@ -14,9 +16,20 @@ struct ClosestToOrigin {
     std::array<float, 4> weights{};
 };
 
+// The closest points of the cores of two shapes, found by GJK.
+struct CoreDistance {
+    Vec3 pointA;     // on the core of a
+    Vec3 pointB;     // on the core of b
+    int iterations;  // how many support points GJK asked for
+};
+
 ClosestToOrigin ClosestOnSegment(const Vec3& a, const Vec3& b);
 ClosestToOrigin ClosestOnTriangle(const Vec3& a, const Vec3& b, const Vec3& c);
+
 // When the origin lies inside, point is the origin and all four weights are above 0.
 ClosestToOrigin ClosestOnTetrahedron(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d);
+
+// Empty when the cores touch or overlap.
+std::optional<CoreDistance> ComputeCoreDistance(const Shape& a, const Shape& b);
 
 } // namespace ezse

@@ -1,3 +1,4 @@
+#include "EZSE/Physics/Distance.h"
 #include "EZSE/Physics/PhysicsScene.h"
 #include "EZSE/Physics/Ray.h"
 #include "EZSE/Physics/Raycast.h"
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <random>
@@ -1130,6 +1132,215 @@ void TestClosestOnTetrahedron() {
           "ClosestOnTetrahedron: four vertices at the same place are that point");
 }
 
+bool NearlyEqual(float a, float b, float tolerance) {
+    return std::abs(a - b) < tolerance;
+}
+
+bool NearlyEqual(const ezse::Vec3& a, const ezse::Vec3& b, float tolerance) {
+    return NearlyEqual(a.x, b.x, tolerance) && NearlyEqual(a.y, b.y, tolerance) &&
+           NearlyEqual(a.z, b.z, tolerance);
+}
+
+// How far a point lies outside a box, with its rotation; 0 inside.
+float DistanceToBox(const ezse::Vec3& point, const ezse::Box& box) {
+    const ezse::Vec3 local = ezse::Rotate(ezse::Conjugate(box.rotation), point - box.center);
+    const ezse::Vec3 outside{std::max(std::abs(local.x) - box.halfExtents.x, 0.0f),
+                             std::max(std::abs(local.y) - box.halfExtents.y, 0.0f),
+                             std::max(std::abs(local.z) - box.halfExtents.z, 0.0f)};
+    return ezse::Length(outside);
+}
+
+float DistanceToSegment(const ezse::Vec3& point, const ezse::Vec3& a, const ezse::Vec3& b) {
+    const ezse::Vec3 ab = b - a;
+    const float t = std::clamp(ezse::Dot(point - a, ab) / ezse::Dot(ab, ab), 0.0f, 1.0f);
+    return ezse::Length(point - (a + ab * t));
+}
+
+// One end of the core of a capsule: side -1 for the bottom, 1 for the top.
+ezse::Vec3 CapsuleEnd(const ezse::Capsule& capsule, float side) {
+    return capsule.center +
+           ezse::Rotate(capsule.rotation, ezse::Vec3::Up) * (capsule.halfHeight * side);
+}
+
+void TestComputeCoreDistance() {
+    // The core of a sphere is its center: GJK has the answer at once, and one more support point
+    // confirms it.
+    const ezse::Sphere a{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
+    const ezse::Sphere b{.center = {0.0f, 2.0f, 0.0f}, .radius = 0.5f};
+    const std::optional<ezse::CoreDistance> centers = ezse::ComputeCoreDistance(a, b);
+    Check(centers && NearlyEqual(centers->pointA, a.center) &&
+              NearlyEqual(centers->pointB, b.center),
+          "ComputeCoreDistance: for two spheres, the closest points are the centers");
+    Check(centers && centers->iterations == 2,
+          "ComputeCoreDistance: there, the first support point and one to confirm it");
+
+    // Touching or overlapping cores give no answer.
+    Check(!ezse::ComputeCoreDistance(a, ezse::Sphere{.center = a.center, .radius = 0.2f}),
+          "ComputeCoreDistance: two cores at the same place touch: no answer");
+    const ezse::Box box{.center = {1.0f, 2.0f, 3.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    const ezse::Capsule through{.center = box.center, .halfHeight = 2.0f, .radius = 0.3f};
+    Check(!ezse::ComputeCoreDistance(through, box),
+          "ComputeCoreDistance: a core straight through a box overlaps it: no answer");
+    const ezse::Capsule onFace{
+        .center = {1.0f, 3.6f, 3.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    Check(!ezse::ComputeCoreDistance(onFace, box),
+          "ComputeCoreDistance: a core that ends on a face touches it: no answer");
+
+    // A turned capsule in many places around a turned box. With an answer, the points lie on the
+    // cores and as close as the cores come (found by walking along the core of the capsule);
+    // without one, the cores touch.
+    const ezse::Box turnedBox{
+        .center = {0.5f, -0.25f, 1.0f},
+        .halfExtents = {1.0f, 0.5f, 0.75f},
+        .rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f)};
+    bool allClosest = true;
+    int apartCount = 0;
+    int touchingCount = 0;
+    int mostIterations = 0;
+    for (int i = 0; i < 343; ++i) {
+        const ezse::Vec3 offset{static_cast<float>(i % 7) - 3.0f,
+                                static_cast<float>(i / 7 % 7) - 3.0f,
+                                static_cast<float>(i / 49) - 3.0f};
+        const ezse::Capsule capsule{
+            .center = turnedBox.center + offset * 0.7f,
+            .halfHeight = 0.6f,
+            .radius = 0.3f,
+            .rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{0.3f, -1.0f, 0.5f}),
+                                        0.3f * static_cast<float>(i))};
+        const ezse::Vec3 bottom = CapsuleEnd(capsule, -1.0f);
+        const ezse::Vec3 top = CapsuleEnd(capsule, 1.0f);
+        float walked = std::numeric_limits<float>::max();
+        for (int step = 0; step <= 200; ++step) {
+            const ezse::Vec3 point = bottom + (top - bottom) * (static_cast<float>(step) / 200.0f);
+            walked = std::min(walked, DistanceToBox(point, turnedBox));
+        }
+
+        const std::optional<ezse::CoreDistance> cores =
+            ezse::ComputeCoreDistance(capsule, turnedBox);
+        if (!cores) {
+            ++touchingCount;
+            allClosest = allClosest && walked < 0.01f;
+            continue;
+        }
+        ++apartCount;
+        mostIterations = std::max(mostIterations, cores->iterations);
+        const float distance = ezse::Length(cores->pointA - cores->pointB);
+        // Walking in steps of 6 mm overshoots by at most that much.
+        allClosest = allClosest && DistanceToSegment(cores->pointA, bottom, top) < 0.001f &&
+                     DistanceToBox(cores->pointB, turnedBox) < 0.001f &&
+                     distance <= walked + 0.001f && distance >= walked - 0.01f;
+    }
+    Check(allClosest,
+          "ComputeCoreDistance: in 343 places, the points lie on the cores and are the closest");
+    Check(apartCount > 100 && touchingCount > 0,
+          "ComputeCoreDistance: those places are a mix of apart and touching");
+    // Mostly 4 or 5; the most there is 9.
+    Check(mostIterations <= 12,
+          "ComputeCoreDistance: there, a box and a segment take at most 12 support points of 33");
+}
+
+void TestComputeDistance() {
+    // Two spheres, exact: the surfaces lie a radius from the centers, towards each other.
+    const ezse::Sphere bigSphere{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
+    const ezse::Sphere smallSphere{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
+    const std::optional<ezse::ShapeDistance> spheres = ezse::ComputeDistance(bigSphere, smallSphere);
+    Check(spheres && NearlyEqual(spheres->distance, 3.5f) &&
+              NearlyEqual(spheres->normal, ezse::Vec3::Right) &&
+              NearlyEqual(spheres->pointA, {4.0f, 0.0f, 0.0f}) &&
+              NearlyEqual(spheres->pointB, {0.5f, 0.0f, 0.0f}),
+          "ComputeDistance: two spheres, with the points on their surfaces and the normal to a");
+
+    // A capsule above a box, nearest to its top face, an edge and a corner.
+    const ezse::Box box{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    const ezse::Capsule aboveFace{
+        .center = {0.2f, 3.0f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const std::optional<ezse::ShapeDistance> face = ezse::ComputeDistance(aboveFace, box);
+    Check(face && NearlyEqual(face->distance, 1.1f, 0.001f) &&
+              NearlyEqual(face->normal, ezse::Vec3::Up, 0.001f) &&
+              NearlyEqual(face->pointA, {0.2f, 2.1f, -0.1f}, 0.001f) &&
+              NearlyEqual(face->pointB, {0.2f, 1.0f, -0.1f}, 0.001f),
+          "ComputeDistance: a capsule above the face of a box");
+
+    // Lying along z next to an edge: the closest points are not one pair, so only check that
+    // they lie on that edge and on the capsule, a distance apart along the normal.
+    const ezse::Capsule besideEdge{
+        .center = {2.0f, 2.0f, 0.0f},
+        .halfHeight = 0.6f,
+        .radius = 0.3f,
+        .rotation = ezse::AxisAngle(ezse::Vec3::Right, std::numbers::pi_v<float> / 2.0f)};
+    const std::optional<ezse::ShapeDistance> edge = ezse::ComputeDistance(besideEdge, box);
+    const float diagonal = std::sqrt(2.0f);
+    Check(edge && NearlyEqual(edge->distance, diagonal - 0.3f, 0.001f) &&
+              NearlyEqual(edge->normal, ezse::Vec3{1.0f, 1.0f, 0.0f} * (1.0f / diagonal), 0.001f) &&
+              NearlyEqual(edge->pointB.x, 1.0f, 0.001f) &&
+              NearlyEqual(edge->pointB.y, 1.0f, 0.001f) && std::abs(edge->pointB.z) <= 0.601f &&
+              NearlyEqual(edge->pointA, edge->pointB + edge->normal * edge->distance, 0.001f),
+          "ComputeDistance: a capsule lying beside an edge of a box");
+
+    const ezse::Capsule aboveCorner{
+        .center = {2.0f, 3.0f, 2.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const std::optional<ezse::ShapeDistance> corner = ezse::ComputeDistance(aboveCorner, box);
+    const ezse::Vec3 toBottom = ezse::Vec3{2.0f, 2.4f, 2.0f} - ezse::Vec3{1.0f, 1.0f, 1.0f};
+    const ezse::Vec3 cornerNormal = ezse::Normalize(toBottom);
+    Check(corner && NearlyEqual(corner->distance, ezse::Length(toBottom) - 0.3f, 0.001f) &&
+              NearlyEqual(corner->normal, cornerNormal, 0.001f) &&
+              NearlyEqual(corner->pointB, {1.0f, 1.0f, 1.0f}, 0.001f) &&
+              NearlyEqual(corner->pointA, ezse::Vec3{2.0f, 2.4f, 2.0f} - cornerNormal * 0.3f,
+                          0.001f),
+          "ComputeDistance: a capsule above a corner of a box");
+
+    // Side by side and partly level: the points lie across from each other where both reach.
+    const ezse::Capsule left{.center = {0.0f, 0.0f, 0.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const ezse::Capsule right{.center = {2.0f, 0.4f, 0.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const std::optional<ezse::ShapeDistance> parallel = ezse::ComputeDistance(left, right);
+    Check(parallel && NearlyEqual(parallel->distance, 1.4f, 0.001f) &&
+              NearlyEqual(parallel->normal, {-1.0f, 0.0f, 0.0f}, 0.001f) &&
+              NearlyEqual(parallel->pointA.x, 0.3f, 0.001f) &&
+              NearlyEqual(parallel->pointB.x, 1.7f, 0.001f) &&
+              NearlyEqual(parallel->pointA.y, parallel->pointB.y, 0.001f) &&
+              parallel->pointA.y >= -0.201f && parallel->pointA.y <= 0.601f,
+          "ComputeDistance: two capsules side by side");
+
+    // A shallow overlap: the cores are apart, so there is still a depth and a direction.
+    const std::optional<ezse::ShapeDistance> spheresIn = ezse::ComputeDistance(
+        ezse::Sphere{.center = {1.5f, 0.0f, 0.0f}, .radius = 1.0f},
+        ezse::Sphere{.center = {0.0f, 0.0f, 0.0f}, .radius = 1.0f});
+    Check(spheresIn && NearlyEqual(spheresIn->distance, -0.5f) &&
+              NearlyEqual(spheresIn->normal, ezse::Vec3::Right) &&
+              NearlyEqual(spheresIn->pointA, {0.5f, 0.0f, 0.0f}) &&
+              NearlyEqual(spheresIn->pointB, {1.0f, 0.0f, 0.0f}),
+          "ComputeDistance: two spheres 0.5 into each other, the points past each other");
+    const ezse::Capsule sunken{.center = {0.2f, 1.8f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
+    const std::optional<ezse::ShapeDistance> shallow = ezse::ComputeDistance(sunken, box);
+    Check(shallow && NearlyEqual(shallow->distance, -0.1f, 0.001f) &&
+              NearlyEqual(shallow->normal, ezse::Vec3::Up, 0.001f) &&
+              NearlyEqual(shallow->pointA, {0.2f, 0.9f, -0.1f}, 0.001f) &&
+              NearlyEqual(shallow->pointB, {0.2f, 1.0f, -0.1f}, 0.001f),
+          "ComputeDistance: sunk 0.1 into a box, the distance is -0.1 with the way out");
+
+    // The cores themselves touch: no depth or direction to give.
+    Check(!ezse::ComputeDistance(ezse::Sphere{.center = {0.5f, 0.2f, 0.0f}, .radius = 0.3f}, box),
+          "ComputeDistance: the center of a sphere inside a box gives no answer");
+
+    // a and b swapped: the same distance, the normal the other way and the points swapped.
+    const std::optional<ezse::ShapeDistance> swapped = ezse::ComputeDistance(box, aboveCorner);
+    Check(corner && swapped && NearlyEqual(swapped->distance, corner->distance, 0.001f) &&
+              NearlyEqual(swapped->normal, -corner->normal, 0.001f) &&
+              NearlyEqual(swapped->pointA, corner->pointB, 0.001f) &&
+              NearlyEqual(swapped->pointB, corner->pointA, 0.001f),
+          "ComputeDistance: with a and b swapped, the normal turns and the points swap");
+
+    // Far from the origin the same, within what a float can tell apart there.
+    const ezse::Vec3 farAway{10000.0f, -5000.0f, 20000.0f};
+    const std::optional<ezse::ShapeDistance> farCorner = ezse::ComputeDistance(
+        ezse::Capsule{.center = aboveCorner.center + farAway, .halfHeight = 0.6f, .radius = 0.3f},
+        ezse::Box{.center = farAway, .halfExtents = box.halfExtents});
+    Check(corner && farCorner && NearlyEqual(farCorner->distance, corner->distance, 0.01f) &&
+              NearlyEqual(farCorner->normal, corner->normal, 0.01f) &&
+              NearlyEqual(farCorner->pointB, corner->pointB + farAway, 0.01f),
+          "ComputeDistance: 20 km from the origin, the same answer");
+}
+
 void TestRaycastShape() {
     // Off center, so the two shapes give different hits.
     const ezse::Ray ray{.origin = {0.6f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
@@ -1457,6 +1668,8 @@ int main() {
     TestClosestOnSegment();
     TestClosestOnTriangle();
     TestClosestOnTetrahedron();
+    TestComputeCoreDistance();
+    TestComputeDistance();
     TestRaycastShape();
     TestSceneRaycast();
     TestSceneRotatedBox();

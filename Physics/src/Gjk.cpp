@@ -13,6 +13,18 @@ namespace {
 // what GJK tells apart, and far above where dividing by the distance goes wrong.
 constexpr float c_samePointDistanceSquared = 1e-12f;
 
+// GJK almost always finishes in a few steps; when rounding keeps it from settling, it stops after
+// this many support points and gives the best answer so far, which is never closer than the truth.
+constexpr int c_maxIterations = 32;
+
+// GJK stops once a new support point would bring v less than 0.001 of |v| closer (this squared).
+// Relative, because at large distances an absolute limit falls below what a float can tell apart.
+constexpr float c_relativeToleranceSquared = 1e-6f;
+
+// Cores closer together than 0.01 mm (this squared) touch: there is no direction between them to
+// trust.
+constexpr float c_touchingDistanceSquared = 1e-10f;
+
 // A triangle whose angle at a has a sine below 0.0001 (this squared) is flat: a segment or a
 // point. The same for a tetrahedron and the angle between ad and the plane of a, b and c.
 // Relative to the sides, so it holds for any size.
@@ -32,6 +44,15 @@ bool OriginOutside(const Vec3& p, const Vec3& q, const Vec3& r, const Vec3& s) {
     const Vec3 normal = Cross(q - p, r - p);
     return Dot(-p, normal) * Dot(s - p, normal) < 0.0f;
 }
+
+// A vertex of the simplex: a point of the Minkowski difference a - b of the cores, and the points
+// of a and b it was made from. The weights that give the closest point on the simplex give the
+// closest points on the cores from these.
+struct SimplexVertex {
+    Vec3 w;   // onA - onB
+    Vec3 onA; // the support point of the core of a
+    Vec3 onB; // the support point of the core of b
+};
 
 } // namespace
 
@@ -175,6 +196,96 @@ ClosestToOrigin ClosestOnTetrahedron(const Vec3& a, const Vec3& b, const Vec3& c
     return ClosestToOrigin{
         .point = Vec3{},
         .weights = {weightA, weightB, weightC, 1.0f - weightA - weightB - weightC}};
+}
+
+std::optional<CoreDistance> ComputeCoreDistance(const Shape& a, const Shape& b) {
+    // GJK (van den Bergen): v is the point of the Minkowski difference a - b of the cores closest
+    // to the origin found so far, and |v| the distance of the cores. Each round asks for the point
+    // of a - b furthest towards the origin, adds it to the simplex, and keeps only the part of the
+    // simplex closest to the origin. Any point of a - b will do to start with.
+    const Vec3 direction = Vec3::Right;
+    Vec3 onA = CoreSupport(a, direction);
+    Vec3 onB = CoreSupport(b, -direction);
+    Vec3 v = onA - onB;
+    std::array<SimplexVertex, 4> simplex;
+    simplex[0] = SimplexVertex{.w = v, .onA = onA, .onB = onB};
+    int simplexCount = 1;
+    if (Dot(v, v) < c_touchingDistanceSquared) {
+        return std::nullopt;
+    }
+
+    // The best answer so far, which is also what an early stop returns. The first support point
+    // counts too.
+    CoreDistance coreDistance{.pointA = onA, .pointB = onB, .iterations = 1};
+    for (int i = 0; i < c_maxIterations; ++i) {
+        // The point of a - b furthest along -v: the furthest of a along -v, minus the furthest of
+        // b along v.
+        onA = CoreSupport(a, -v);
+        onB = CoreSupport(b, v);
+        ++coreDistance.iterations;
+        const Vec3 w = onA - onB;
+
+        // |v| is an upper bound of the distance and Dot(v, w) / |v| a lower bound. When they are
+        // this close, no new point can bring v much closer.
+        if (Dot(v, v) - Dot(v, w) <= c_relativeToleranceSquared * Dot(v, v)) {
+            return coreDistance;
+        }
+
+        simplex[simplexCount] = SimplexVertex{.w = w, .onA = onA, .onB = onB};
+        ++simplexCount;
+
+        ClosestToOrigin closest;
+        switch (simplexCount) {
+        case 2:
+            closest = ClosestOnSegment(simplex[0].w, simplex[1].w);
+            break;
+        case 3:
+            closest = ClosestOnTriangle(simplex[0].w, simplex[1].w, simplex[2].w);
+            break;
+        case 4:
+            closest = ClosestOnTetrahedron(simplex[0].w, simplex[1].w, simplex[2].w, simplex[3].w);
+            // The origin lies inside the tetrahedron, so inside a - b: the cores overlap.
+            if (closest.weights[0] > 0.0f && closest.weights[1] > 0.0f &&
+                closest.weights[2] > 0.0f && closest.weights[3] > 0.0f) {
+                return std::nullopt;
+            }
+            break;
+        }
+
+        // In exact numbers v only gets closer; when it does not, rounding made this round
+        // unreliable, and the previous answer is the best there is. coreDistance still holds it:
+        // it only changes below.
+        if (Dot(closest.point, closest.point) >= Dot(v, v)) {
+            return coreDistance;
+        }
+
+        // The vertices the closest point uses stay, moved to the front in the same order; a vertex
+        // with weight 0 adds nothing to it and goes. The weights are read by their old index, which
+        // is never behind where a kept vertex is written, so moving in place is safe. The same
+        // weights give the closest points on the cores.
+        Vec3 pointA{};
+        Vec3 pointB{};
+        int keptCount = 0;
+        for (int j = 0; j < simplexCount; ++j) {
+            const float weight = closest.weights[j];
+            if (weight > 0.0f) {
+                pointA = pointA + simplex[j].onA * weight;
+                pointB = pointB + simplex[j].onB * weight;
+                simplex[keptCount] = simplex[j];
+                ++keptCount;
+            }
+        }
+        simplexCount = keptCount;
+        coreDistance.pointA = pointA;
+        coreDistance.pointB = pointB;
+        v = closest.point;
+
+        if (Dot(v, v) < c_touchingDistanceSquared) {
+            return std::nullopt;
+        }
+    }
+    // Rounding kept GJK from settling; the best answer so far is still a valid upper bound.
+    return coreDistance;
 }
 
 } // namespace ezse
