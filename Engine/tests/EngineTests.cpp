@@ -181,8 +181,8 @@ void TestWorldMatrixPositionForward() {
 
 void TestComponentDefaults() {
     const ezse::Camera camera;
-    Check(std::abs(camera.fovY - std::numbers::pi_v<float> / 4.0f) < 0.0001f,
-          "Camera: the default field of view is 45 degrees");
+    Check(std::abs(camera.fovY - std::numbers::pi_v<float> / 2.5f) < 0.0001f,
+          "Camera: the default field of view is 72 degrees");
     Check(camera.nearPlane < camera.farPlane, "Camera: the near plane lies before the far plane");
 
     const ezse::MeshRenderer meshRenderer;
