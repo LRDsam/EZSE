@@ -21,6 +21,13 @@ target_include_directories(glad PUBLIC glad/include)
 add_library(stb INTERFACE)
 target_include_directories(stb INTERFACE stb)
 
+# cgltf: reads glTF 2.0. One header kept in git (see cgltf/README.md for the version); cgltf.c
+# compiles its code once, as C. MSVC's warnings about fopen and strncpy are turned off, because the
+# code is not ours to change.
+add_library(cgltf STATIC cgltf/cgltf.c)
+target_include_directories(cgltf PUBLIC cgltf)
+target_compile_definitions(cgltf PRIVATE _CRT_SECURE_NO_WARNINGS)
+
 # Dear ImGui: the debug UI. It has no CMake of its own, so the targets are made here.
 FetchContent_Declare(
     imgui

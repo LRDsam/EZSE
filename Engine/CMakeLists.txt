@@ -89,7 +89,7 @@ target_include_directories(EZSEEngine PUBLIC include)
 ezse_set_warnings(EZSEEngine)
 target_link_libraries(EZSEEngine
     PUBLIC EZSE::Platform EZSE::Renderer EZSE::Physics EZSE::ECS EZSE::Core imgui
-    PRIVATE stb
+    PRIVATE stb cgltf
 )
 
 if(EZSE_BUILD_TESTS)
