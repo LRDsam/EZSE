@@ -8,6 +8,7 @@
 #include "EZSE/Engine/Debug/DebugDraw.h"
 #include "EZSE/Engine/Engine.h"
 #include "EZSE/Engine/InputState.h"
+#include "EZSE/Engine/Resources/Gltf.h"
 #include "EZSE/Engine/Resources/Image.h"
 #include "EZSE/Engine/Resources/Obj.h"
 #include "EZSE/Engine/Resources/ResourceCache.h"
@@ -43,6 +44,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -304,6 +306,132 @@ void TestParseObj() {
     Check(!ezse::ParseObj("v 1.0 O.5 3.0\n").has_value(),
           "ParseObj: a number with a letter in it gives nothing");
     Check(!ezse::ParseObj(c_squareData).has_value(), "ParseObj: text without faces gives nothing");
+}
+
+// One buffer shared by the glTF tests, as a data: uri. It holds, in this order:
+//   offset   0: POSITION   3 x VEC3 float  (0, 0, 0), (1, 0, 0), (0, 1, 0)
+//   offset  36: NORMAL     3 x VEC3 float  (0, 0, 1) three times
+//   offset  72: TEXCOORD_0 3 x VEC2 float  (0, 0), (1, 0), (0, 1)
+//   offset  96: indices    3 x uint16      0, 1, 2, and two bytes of padding
+// Accessors 0 to 3 are those four; accessor 4 reads the texture coordinates as a VEC2 position.
+constexpr std::string_view c_gltfBufferAndAccessors = R"(
+    "asset": {"version": "2.0"},
+    "buffers": [{"byteLength": 104, "uri": ")"
+    "data:application/octet-stream;base64,"
+    "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAA"
+    "AAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAABAAIAAAA="
+    R"("}],
+    "bufferViews": [
+        {"buffer": 0, "byteOffset": 0, "byteLength": 36},
+        {"buffer": 0, "byteOffset": 36, "byteLength": 36},
+        {"buffer": 0, "byteOffset": 72, "byteLength": 24},
+        {"buffer": 0, "byteOffset": 96, "byteLength": 6}
+    ],
+    "accessors": [
+        {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+        {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"},
+        {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC2"},
+        {"bufferView": 3, "componentType": 5123, "count": 3, "type": "SCALAR"},
+        {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC2"}
+    ])";
+
+// A .gltf text with the shared buffer and accessors, plus the given top-level properties
+// (meshes, materials), which start with a comma.
+std::string MakeGltf(std::string_view properties) {
+    return "{" + std::string(c_gltfBufferAndAccessors) + std::string(properties) + "}";
+}
+
+std::optional<ezse::SceneData> ParseGltfText(std::string_view text) {
+    return ezse::ParseGltf(
+        std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+}
+
+bool UvIs(const ezse::Vertex& vertex, float u, float v) {
+    return vertex.uv[0] == u && vertex.uv[1] == v;
+}
+
+void TestParseGltf() {
+    // A full triangle: indices, texture coordinates and a material.
+    const std::optional<ezse::SceneData> full = ParseGltfText(MakeGltf(R"(,
+        "meshes": [{"name": "Triangle", "primitives": [{
+            "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
+            "indices": 3, "material": 1}]}],
+        "materials": [
+            {"name": "Unused"},
+            {"name": "Paint", "pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.25, 1.0, 0.5]}}
+        ])"));
+    Check(full.has_value(), "ParseGltf: a triangle with indices, uv and a material parses");
+    if (full) {
+        Check(full->meshes.size() == 1 && full->meshes[0].name == "Triangle" &&
+                  full->meshes[0].primitives.size() == 1,
+              "ParseGltf: one mesh with its name and one primitive");
+        Check(full->materials.size() == 2 && full->materials[1].name == "Paint" &&
+                  NearlyEqual(full->materials[1].baseColor, {0.5f, 0.25f, 1.0f}),
+              "ParseGltf: materials keep their order, name and color without alpha");
+        Check(NearlyEqual(full->materials[0].baseColor, {1.0f, 1.0f, 1.0f}),
+              "ParseGltf: a material without pbrMetallicRoughness is white");
+        if (full->meshes.size() == 1 && full->meshes[0].primitives.size() == 1) {
+            const ezse::ScenePrimitive& primitive = full->meshes[0].primitives[0];
+            Check(primitive.material == 1, "ParseGltf: a primitive points at its material");
+            Check(primitive.mesh.vertices.size() == 3 && IndicesAre(primitive.mesh, {0, 1, 2}),
+                  "ParseGltf: 3 vertices and the indices from the file");
+            if (primitive.mesh.vertices.size() == 3) {
+                const ezse::Vertex& corner = primitive.mesh.vertices[1];
+                Check(corner.position[0] == 1.0f && corner.position[1] == 0.0f &&
+                          corner.position[2] == 0.0f && corner.normal[2] == 1.0f,
+                      "ParseGltf: a vertex gets its position and normal");
+                Check(UvIs(primitive.mesh.vertices[0], 0.0f, 1.0f) &&
+                          UvIs(primitive.mesh.vertices[1], 1.0f, 1.0f) &&
+                          UvIs(primitive.mesh.vertices[2], 0.0f, 0.0f),
+                      "ParseGltf: v becomes 1 - v");
+            }
+        }
+    }
+
+    // Only what is required: no indices, no texture coordinates, no material.
+    const std::optional<ezse::SceneData> bare = ParseGltfText(MakeGltf(R"(,
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}}]}])"));
+    Check(bare.has_value() && bare->materials.empty() && bare->meshes.size() == 1 &&
+              bare->meshes[0].name.empty() && bare->meshes[0].primitives.size() == 1,
+          "ParseGltf: a primitive with only POSITION and NORMAL parses");
+    if (bare && bare->meshes.size() == 1 && bare->meshes[0].primitives.size() == 1) {
+        const ezse::ScenePrimitive& primitive = bare->meshes[0].primitives[0];
+        Check(IndicesAre(primitive.mesh, {0, 1, 2}),
+              "ParseGltf: without indices they become 0, 1, 2");
+        Check(primitive.mesh.vertices.size() == 3 &&
+                  UvIs(primitive.mesh.vertices[1], 0.0f, 0.0f),
+              "ParseGltf: without TEXCOORD_0 the uv is (0, 0)");
+        Check(primitive.material == -1, "ParseGltf: without a material the index is -1");
+    }
+
+    std::cout << "(the next check logs a warning on purpose)\n";
+    const std::optional<ezse::SceneData> points = ParseGltfText(MakeGltf(R"(,
+        "meshes": [{"primitives": [
+            {"attributes": {"POSITION": 0, "NORMAL": 1}, "mode": 0},
+            {"attributes": {"POSITION": 0, "NORMAL": 1}}
+        ]}])"));
+    Check(points.has_value() && points->meshes.size() == 1 &&
+              points->meshes[0].primitives.size() == 1,
+          "ParseGltf: a primitive of points is skipped, the triangles stay");
+
+    std::cout << "(the next five checks log an error on purpose)\n";
+    Check(!ParseGltfText("not a glTF file").has_value(), "ParseGltf: other bytes give nothing");
+    Check(!ParseGltfText(R"({"asset": {"version": "2.0"},
+              "buffers": [{"byteLength": 104, "uri": "triangle.bin"}]})")
+               .has_value(),
+          "ParseGltf: a buffer in another file gives nothing");
+    Check(!ParseGltfText(MakeGltf(R"(,
+              "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}])"))
+               .has_value(),
+          "ParseGltf: a primitive without NORMAL gives nothing");
+    Check(!ParseGltfText(MakeGltf(R"(,
+              "meshes": [{"primitives": [{"attributes": {"NORMAL": 1}}]}])"))
+               .has_value(),
+          "ParseGltf: a primitive without POSITION gives nothing");
+    Check(!ParseGltfText(MakeGltf(R"(,
+              "meshes": [{"primitives": [{"attributes": {"POSITION": 4, "NORMAL": 1}}]}])"))
+               .has_value(),
+          "ParseGltf: a POSITION that is not VEC3 gives nothing");
 }
 
 // The handles are made up here: the cache only stores them and never asks the Renderer.
@@ -1203,6 +1331,7 @@ int main() {
     TestComponentDefaults();
     TestDecodeImage();
     TestParseObj();
+    TestParseGltf();
     TestResourceCache();
     TestInterpolationHistory();
     TestInterpolate();
