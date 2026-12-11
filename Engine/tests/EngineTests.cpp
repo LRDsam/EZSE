@@ -10,12 +10,15 @@
 #include "EZSE/Engine/InputState.h"
 #include "EZSE/Engine/Resources/Gltf.h"
 #include "EZSE/Engine/Resources/Image.h"
+#include "EZSE/Engine/Resources/MeshData.h"
 #include "EZSE/Engine/Resources/Obj.h"
 #include "EZSE/Engine/Resources/ResourceCache.h"
 #include "EZSE/Engine/SimulationTime.h"
 #include "EZSE/Engine/Systems/PhysicsSyncSystem.h"
 #include "EZSE/Engine/Systems/TransformHistorySystem.h"
 #include "EZSE/Engine/Systems/WorldMatrixSystem.h"
+
+#include "EZSE/Core/VirtualFileSystem.h"
 
 #include "EZSE/ECS/Signature.h"
 #include "EZSE/ECS/SystemPhase.h"
@@ -39,6 +42,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -527,6 +532,60 @@ void TestParseGltfNodes() {
                          "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]}])"))
                .has_value(),
           "ParseGltf: a node with a matrix gives nothing");
+}
+
+void TestValidateMeshData() {
+    // Three vertices at the origin are enough: only the counts and the indices are checked.
+    const std::vector<ezse::Vertex> threeVertices(3);
+    Check(ezse::ValidateMeshData({.vertices = threeVertices, .indices = {0, 1, 2}}, "triangle"),
+          "ValidateMeshData: a triangle is valid");
+
+    std::cout << "(the next four checks log an error on purpose)\n";
+    Check(!ezse::ValidateMeshData({.vertices = {}, .indices = {0, 1, 2}}, "no vertices"),
+          "ValidateMeshData: a mesh without vertices is not valid");
+    Check(!ezse::ValidateMeshData({.vertices = threeVertices, .indices = {}}, "no indices"),
+          "ValidateMeshData: a mesh without indices is not valid");
+    Check(!ezse::ValidateMeshData({.vertices = threeVertices, .indices = {0, 1, 2, 0}},
+                                  "four indices"),
+          "ValidateMeshData: a number of indices that is not a multiple of 3 is not valid");
+    Check(!ezse::ValidateMeshData({.vertices = threeVertices, .indices = {0, 1, 3}},
+                                  "index past the end"),
+          "ValidateMeshData: an index past the last vertex is not valid");
+}
+
+void WriteTextFile(const std::filesystem::path& path, std::string_view text) {
+    std::ofstream file(path, std::ios::binary);
+    file << text;
+}
+
+// Reads real files through a VirtualFileSystem, from a directory of its own in the temp folder.
+void TestLoadSceneData() {
+    const std::filesystem::path directory =
+        std::filesystem::temp_directory_path() / "ezse-engine-tests-gltf";
+    std::error_code error;
+    std::filesystem::remove_all(directory, error);
+    std::filesystem::create_directories(directory, error);
+    WriteTextFile(directory / "triangle.gltf",
+                  MakeGltf(std::string(c_gltfOneMesh) +
+                           R"(, "nodes": [{"name": "Triangle", "mesh": 0}])"));
+    WriteTextFile(directory / "broken.gltf", "{ this is not glTF");
+
+    ezse::VirtualFileSystem fileSystem;
+    Check(fileSystem.MountDirectory(directory, "test"), "LoadSceneData: the test files mount");
+
+    const std::optional<ezse::SceneData> scene =
+        ezse::LoadSceneData(fileSystem, "test/triangle.gltf");
+    Check(scene.has_value() && scene->meshes.size() == 1 && scene->nodes.size() == 1 &&
+              scene->nodes[0].name == "Triangle",
+          "LoadSceneData: reads a file by its virtual path and parses it");
+
+    std::cout << "(the next two checks log errors on purpose)\n";
+    Check(!ezse::LoadSceneData(fileSystem, "test/missing.gltf").has_value(),
+          "LoadSceneData: a file that is not mounted gives nothing");
+    Check(!ezse::LoadSceneData(fileSystem, "test/broken.gltf").has_value(),
+          "LoadSceneData: a file that is not glTF gives nothing");
+
+    std::filesystem::remove_all(directory, error);
 }
 
 // The handles are made up here: the cache only stores them and never asks the Renderer.
@@ -1428,6 +1487,8 @@ int main() {
     TestParseObj();
     TestParseGltf();
     TestParseGltfNodes();
+    TestValidateMeshData();
+    TestLoadSceneData();
     TestResourceCache();
     TestInterpolationHistory();
     TestInterpolate();

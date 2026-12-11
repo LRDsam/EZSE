@@ -139,6 +139,21 @@ MeshHandle GPUResourceManager::LoadMesh(std::string_view path) {
     return mesh;
 }
 
+MeshHandle GPUResourceManager::LoadMesh(std::string_view key, const MeshData& data) {
+    const std::string keyStr(key);
+    MeshHandle mesh = m_meshes.Acquire(keyStr);
+    if (mesh.id != 0) {
+        return mesh;
+    }
+    if (!ValidateMeshData(data, key)) {
+        return UseFallbackMesh(keyStr);
+    }
+    mesh = m_renderer.CreateMesh(data.vertices, data.indices);
+    m_meshes.Add(keyStr, mesh);
+    LogInfo("Loaded mesh '{}' (id {})", keyStr, mesh.id);
+    return mesh;
+}
+
 void GPUResourceManager::UnloadMesh(MeshHandle mesh) {
     if (mesh.id == m_fallbackMesh.id) {
         return;

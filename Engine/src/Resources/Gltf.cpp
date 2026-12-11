@@ -8,8 +8,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace ezse {
 
@@ -244,6 +246,19 @@ std::optional<SceneData> ParseGltf(std::span<const std::uint8_t> fileBytes) {
     }
 
     return scene;
+}
+
+std::optional<SceneData> LoadSceneData(const VirtualFileSystem& fileSystem, std::string_view path) {
+    std::optional<std::vector<std::uint8_t>> bytes = fileSystem.ReadBinary(path);
+    if (!bytes) {
+        return std::nullopt;
+    }
+    std::optional<SceneData> sceneData = ParseGltf(*bytes);
+    if (!sceneData) {
+        LogError("Failed to load SceneData: '{}'", path);
+        return std::nullopt;
+    }
+    return sceneData;
 }
 
 } // namespace ezse

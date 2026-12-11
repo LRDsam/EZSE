@@ -77,6 +77,7 @@ add_library(EZSEEngine STATIC
     src/Resources/Gltf.cpp
     src/Resources/GPUResourceManager.cpp
     src/Resources/Image.cpp
+    src/Resources/MeshData.cpp
     src/Resources/Obj.cpp
     src/Systems/CameraSystem.cpp
     src/Systems/DebugDrawSystem.cpp
