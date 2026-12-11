@@ -434,6 +434,101 @@ void TestParseGltf() {
           "ParseGltf: a POSITION that is not VEC3 gives nothing");
 }
 
+// One mesh, the triangle, for the nodes to point at.
+constexpr std::string_view c_gltfOneMesh = R"(,
+    "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}}]}])";
+
+const ezse::SceneNode* FindNode(const ezse::SceneData& scene, std::string_view name) {
+    for (const ezse::SceneNode& node : scene.nodes) {
+        if (node.name == name) {
+            return &node;
+        }
+    }
+    return nullptr;
+}
+
+void TestParseGltfNodes() {
+    // A parent moved to (1, 2, 3), turned 90 degrees around Y and scaled by 2, with a child one
+    // step along its X axis, turned another 90 degrees around Y and squashed to half along X.
+    // The rotation (0, 0.7071068, 0, 0.7071068) is 90 degrees around Y: it turns +X into -Z.
+    const std::optional<ezse::SceneData> stacked = ParseGltfText(MakeGltf(std::string(
+        c_gltfOneMesh) + R"(,
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [
+            {"name": "Parent", "mesh": 0, "children": [1], "translation": [1, 2, 3],
+             "rotation": [0, 0.7071068, 0, 0.7071068], "scale": [2, 2, 2]},
+            {"name": "Child", "mesh": 0, "translation": [1, 0, 0],
+             "rotation": [0, 0.7071068, 0, 0.7071068], "scale": [0.5, 1, 1]}
+        ])"));
+    Check(stacked.has_value() && stacked->nodes.size() == 2,
+          "ParseGltf: a parent and a child with a mesh become two nodes");
+    if (stacked && stacked->nodes.size() == 2) {
+        const ezse::SceneNode* parent = FindNode(*stacked, "Parent");
+        const ezse::SceneNode* child = FindNode(*stacked, "Child");
+        Check(parent != nullptr && child != nullptr && child->mesh == 0,
+              "ParseGltf: a node keeps the name of the node and the index of its mesh");
+        if (parent != nullptr && child != nullptr) {
+            Check(NearlyEqual(parent->transform.position, {1.0f, 2.0f, 3.0f}) &&
+                      NearlyEqual(parent->transform.scale, {2.0f, 2.0f, 2.0f}),
+                  "ParseGltf: a node without a parent keeps its own transform");
+            Check(NearlyEqual(child->transform.scale, {1.0f, 2.0f, 2.0f}),
+                  "ParseGltf: the scales of parent and child multiply per axis");
+            Check(NearlyEqual(ezse::Rotate(child->transform.rotation, ezse::Vec3::Right),
+                              ezse::Vec3::Left),
+                  "ParseGltf: the turns of parent and child add up (90 + 90 degrees)");
+            // One step along the parent's X, scaled by 2 and turned to -Z, from (1, 2, 3).
+            Check(NearlyEqual(child->transform.position, {1.0f, 2.0f, 1.0f}),
+                  "ParseGltf: the child's position is scaled and turned by the parent");
+        }
+    }
+
+    // An empty node only places its child; a root that the scene does not list is left out.
+    const std::optional<ezse::SceneData> empty = ParseGltfText(MakeGltf(std::string(
+        c_gltfOneMesh) + R"(,
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [
+            {"name": "Empty", "children": [1], "translation": [0, 5, 0]},
+            {"name": "Box", "mesh": 0, "translation": [1, 0, 0]},
+            {"name": "Elsewhere", "mesh": 0}
+        ])"));
+    Check(empty.has_value() && empty->nodes.size() == 1 && empty->nodes[0].name == "Box" &&
+              NearlyEqual(empty->nodes[0].transform.position, {1.0f, 5.0f, 0.0f}),
+          "ParseGltf: an empty node is left out but still moves its child");
+    Check(empty.has_value() && FindNode(*empty, "Elsewhere") == nullptr,
+          "ParseGltf: only the nodes of the default scene are read");
+
+    // Without "scene" every node without a parent is a root; a child is still read only once.
+    const std::optional<ezse::SceneData> noScene = ParseGltfText(MakeGltf(std::string(
+        c_gltfOneMesh) + R"(,
+        "nodes": [
+            {"name": "A", "mesh": 0, "children": [1]},
+            {"name": "B", "mesh": 0},
+            {"name": "C", "mesh": 0}
+        ])"));
+    Check(noScene.has_value() && noScene->nodes.size() == 3 && FindNode(*noScene, "A") &&
+              FindNode(*noScene, "B") && FindNode(*noScene, "C"),
+          "ParseGltf: without a default scene all roots are read, each node once");
+
+    std::cout << "(the next check logs a warning on purpose)\n";
+    const std::optional<ezse::SceneData> sheared = ParseGltfText(MakeGltf(std::string(
+        c_gltfOneMesh) + R"(,
+        "nodes": [
+            {"name": "Stretched", "children": [1], "scale": [2, 1, 1]},
+            {"name": "Turned", "mesh": 0, "rotation": [0, 0.7071068, 0, 0.7071068]}
+        ])"));
+    Check(sheared.has_value() && sheared->nodes.size() == 1,
+          "ParseGltf: a turned child under an uneven scale is still read");
+
+    std::cout << "(the next check logs an error on purpose)\n";
+    Check(!ParseGltfText(MakeGltf(std::string(c_gltfOneMesh) + R"(,
+              "nodes": [{"name": "Matrix", "mesh": 0,
+                         "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]}])"))
+               .has_value(),
+          "ParseGltf: a node with a matrix gives nothing");
+}
+
 // The handles are made up here: the cache only stores them and never asks the Renderer.
 void TestResourceCache() {
     ezse::ResourceCache<ezse::MeshHandle> cache;
@@ -1332,6 +1427,7 @@ int main() {
     TestDecodeImage();
     TestParseObj();
     TestParseGltf();
+    TestParseGltfNodes();
     TestResourceCache();
     TestInterpolationHistory();
     TestInterpolate();

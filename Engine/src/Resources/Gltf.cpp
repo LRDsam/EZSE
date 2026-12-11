@@ -4,6 +4,7 @@
 
 #include "cgltf.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -18,6 +19,75 @@ namespace {
 struct DataCloser {
     void operator()(cgltf_data* data) const { cgltf_free(data); }
 };
+
+// How far two floats from a file may differ and still count as the same: Blender writes values
+// like 0.99999994 for 1.
+constexpr float c_tolerance = 0.0001f;
+
+// Whether scale is the same on all three axes.
+bool IsUniform(const Vec3& scale) {
+    return std::abs(scale.x - scale.y) <= c_tolerance && std::abs(scale.x - scale.z) <= c_tolerance;
+}
+
+// Whether rotation (of length 1) does not turn. Dot with the default rotation is w, the cosine of
+// half the angle: 1 for no turn, and -1 for -q, which is the same orientation.
+bool IsNoTurn(const Quat& rotation) {
+    return std::abs(Dot(rotation, Quat{})) >= 1.0f - c_tolerance;
+}
+
+// Adds node, and then all its children, to scene.nodes, each with its transform in the world.
+// parentWorld is the transform of the parent in the world; for a node without a parent it is the
+// default Transform. Returns false, after logging why, if a node cannot be placed.
+bool AddNode(const cgltf_data& data, const cgltf_node& node, const Transform& parentWorld,
+    SceneData& scene) {
+    const char* name = node.name != nullptr ? node.name : "";
+    // A matrix may hold a shear or a mirror that a Transform cannot take apart into position,
+    // rotation and scale; Blender always writes translation, rotation and scale.
+    if (node.has_matrix) {
+        LogError("glTF node '{}' has a matrix; only translation, rotation and scale work", name);
+        return false;
+    }
+    // cgltf fills in what the file leaves out with the default: no move, no turn, scale 1.
+    const Transform localTransform = {
+        .position = {node.translation[0], node.translation[1], node.translation[2]},
+        .rotation = {node.rotation[0], node.rotation[1], node.rotation[2], node.rotation[3]},
+        .scale = {node.scale[0], node.scale[1], node.scale[2]},
+    };
+    // A Transform scales, then turns. Stacking two of them only stays a Transform if the parent's
+    // scale can be moved past the child's rotation: when that scale is the same on every axis, or
+    // when the child does not turn. Otherwise the node is sheared in the file, and the result here
+    // is an approximation without the shear.
+    if (!IsUniform(parentWorld.scale) && !IsNoTurn(localTransform.rotation)) {
+        LogWarn("glTF node '{}' is turned under a parent that is scaled unevenly; it is placed "
+            "without the shear that gives", name);
+    }
+
+    // The parent applied to the child: the scales multiplied per axis, the child's turn followed
+    // by the parent's, and the child's position, which is in the parent's space, scaled and turned
+    // like the parent and moved to where the parent stands.
+    Transform world;
+    world.scale = Scale(parentWorld.scale, localTransform.scale);
+    world.rotation = parentWorld.rotation * localTransform.rotation;
+    world.position = parentWorld.position +
+        Rotate(parentWorld.rotation, Scale(parentWorld.scale, localTransform.position));
+
+    // Empty nodes, cameras and lights only place their children; only a node with a mesh is kept.
+    // Its name is that of the node (the object in Blender), not that of its mesh.
+    if (node.mesh != nullptr) {
+        scene.nodes.push_back(SceneNode{
+            .name = name,
+            .mesh = cgltf_mesh_index(&data, node.mesh),
+            .transform = world,
+        });
+    }
+
+    for (cgltf_size child = 0; child < node.children_count; ++child) {
+        if (!AddNode(data, *node.children[child], world, scene)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 } // namespace
 
@@ -153,6 +223,23 @@ std::optional<SceneData> ParseGltf(std::span<const std::uint8_t> fileBytes) {
             }
 
             mesh.primitives.push_back(std::move(prim));
+        }
+    }
+
+    // The tree starts at the root nodes of the default scene. A file without "scene" names none;
+    // then every node without a parent is a root.
+    if (data->scene != nullptr) {
+        for (cgltf_size i = 0; i < data->scene->nodes_count; ++i) {
+            if (!AddNode(*data, *data->scene->nodes[i], Transform{}, scene)) {
+                return std::nullopt;
+            }
+        }
+    } else {
+        for (cgltf_size i = 0; i < data->nodes_count; ++i) {
+            const cgltf_node& node = data->nodes[i];
+            if (node.parent == nullptr && !AddNode(*data, node, Transform{}, scene)) {
+                return std::nullopt;
+            }
         }
     }
 

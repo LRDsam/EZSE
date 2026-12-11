@@ -49,4 +49,8 @@ Vec3 Lerp(const Vec3& a, const Vec3& b, float t) {
     return a + (b - a) * t;
 }
 
+Vec3 Scale(const Vec3& a, const Vec3& b) {
+    return Vec3{ a.x * b.x, a.y * b.y, a.z * b.z };
+}
+
 } // namespace ezse

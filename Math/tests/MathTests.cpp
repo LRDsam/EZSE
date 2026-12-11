@@ -605,6 +605,19 @@ void TestVec3Lerp() {
           "Lerp at 0.5 gives the point halfway");
 }
 
+void TestVec3ScalePerAxis() {
+    const ezse::Vec3 a{1.0f, -2.0f, 3.0f};
+    Check(NearlyEqual(ezse::Scale(a, {2.0f, 3.0f, -1.0f}), ezse::Vec3{2.0f, -6.0f, -3.0f}),
+          "Scale multiplies each axis by its own factor");
+    Check(NearlyEqual(ezse::Scale(a, {1.0f, 1.0f, 1.0f}), a), "Scale by (1, 1, 1) changes nothing");
+    Check(NearlyEqual(ezse::Scale(a, {2.0f, 2.0f, 2.0f}), a * 2.0f),
+          "Scale by the same factor on each axis is the same as Vec3 * float");
+    Check(NearlyEqual(ezse::Scale(a, {0.0f, 1.0f, 1.0f}), ezse::Vec3{0.0f, -2.0f, 3.0f}),
+          "Scale by 0 on one axis flattens only that axis");
+    const ezse::Vec3 b{4.0f, 0.5f, -2.0f};
+    Check(NearlyEqual(ezse::Scale(a, b), ezse::Scale(b, a)), "Scale(a, b) is Scale(b, a)");
+}
+
 void TestQuatDefault() {
     const ezse::Quat identity;
     Check(identity.x == 0.0f && identity.y == 0.0f && identity.z == 0.0f && identity.w == 1.0f,
@@ -855,6 +868,7 @@ int main() {
     TestPerspective();
     TestMat4Inverse();
     TestVec3Lerp();
+    TestVec3ScalePerAxis();
     TestQuatDefault();
     TestQuatAxisAngle();
     TestQuatRotation();

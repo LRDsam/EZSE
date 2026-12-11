@@ -52,4 +52,7 @@ Vec3 Normalize(const Vec3& vec);
 // The point a fraction t of the way from a to b: a + (b - a) * t. t = 0 gives a, t = 1 gives b.
 Vec3 Lerp(const Vec3& a, const Vec3& b, float t);
 
+// Part by part: (a.x * b.x, a.y * b.y, a.z * b.z). Scales each axis of a by its own factor in b.
+Vec3 Scale(const Vec3& a, const Vec3& b);
+
 } // namespace ezse

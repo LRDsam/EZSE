@@ -1,8 +1,10 @@
 #pragma once
 
+#include "EZSE/Engine/Components/Transform.h"
 #include "EZSE/Engine/Resources/MeshData.h"
 #include "EZSE/Math/Vec3.h"
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -26,9 +28,18 @@ struct SceneMesh {
     std::vector<ScenePrimitive> primitives;
 };
 
+// A node of the file that has a mesh, placed in the world:
+// its own transform stacked on those of all its parents.
+struct SceneNode {
+    std::string name;
+    std::size_t mesh = 0;  // index into SceneData::meshes
+    Transform transform;   // in the world
+};
+
 struct SceneData {
     std::vector<SceneMesh> meshes;
     std::vector<SceneMaterial> materials;
+    std::vector<SceneNode> nodes;
 };
 
 } // namespace ezse
