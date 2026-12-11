@@ -9,8 +9,8 @@
 
 namespace ezse {
 
-// The bookkeeping of the ResourceManager for one kind of handle: which key (path) has which handle,
-// and how many times it was loaded. It does not create or destroy anything itself.
+// The bookkeeping of the GPUResourceManager for one kind of handle: which key (path) has which
+// handle, and how many times it was loaded. It does not create or destroy anything itself.
 template <typename Handle>
 class ResourceCache {
 public:

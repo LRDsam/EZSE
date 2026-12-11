@@ -18,13 +18,13 @@ namespace ezse {
 // A load that fails returns a fallback and logs a warning, so the game keeps running and the
 // missing asset is easy to spot: a magenta and black checkerboard for a texture, a plain magenta
 // shader, a cube for a mesh. A load never returns id 0. Unloading a fallback does nothing.
-class ResourceManager {
+class GPUResourceManager {
 public:
-    ResourceManager(Renderer& renderer, const VirtualFileSystem& fileSystem);
-    ~ResourceManager();
+    GPUResourceManager(Renderer& renderer, const VirtualFileSystem& fileSystem);
+    ~GPUResourceManager();
 
-    ResourceManager(const ResourceManager&) = delete;
-    ResourceManager& operator=(const ResourceManager&) = delete;
+    GPUResourceManager(const GPUResourceManager&) = delete;
+    GPUResourceManager& operator=(const GPUResourceManager&) = delete;
 
     MeshHandle LoadMesh(std::string_view path);
     void UnloadMesh(MeshHandle mesh);

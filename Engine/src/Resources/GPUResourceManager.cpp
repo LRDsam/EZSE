@@ -1,4 +1,4 @@
-#include "EZSE/Engine/Resources/ResourceManager.h"
+#include "EZSE/Engine/Resources/GPUResourceManager.h"
 
 #include "EZSE/Engine/Resources/Image.h"
 #include "EZSE/Engine/Resources/Obj.h"
@@ -86,7 +86,7 @@ Image MakeFallbackImage() {
 
 } // namespace
 
-ResourceManager::ResourceManager(Renderer& renderer, const VirtualFileSystem& fileSystem) :
+GPUResourceManager::GPUResourceManager(Renderer& renderer, const VirtualFileSystem& fileSystem) :
     m_renderer(renderer), m_fileSystem(fileSystem) {
     // Our own data without input from outside: a failure here is a bug in the engine.
     const std::optional<MeshData> cube = ParseObj(c_fallbackCubeObj);
@@ -100,7 +100,7 @@ ResourceManager::ResourceManager(Renderer& renderer, const VirtualFileSystem& fi
     EZSE_ASSERT(m_fallbackShader.id != 0, "The fallback shader does not compile");
 }
 
-ResourceManager::~ResourceManager() {
+GPUResourceManager::~GPUResourceManager() {
     for (MeshHandle mesh : m_meshes.GetHandles()) {
         m_renderer.DestroyMesh(mesh);
     }
@@ -115,7 +115,7 @@ ResourceManager::~ResourceManager() {
     m_renderer.DestroyShader(m_fallbackShader);
 }
 
-MeshHandle ResourceManager::LoadMesh(std::string_view path) {
+MeshHandle GPUResourceManager::LoadMesh(std::string_view path) {
     // The virtual path is the key: the path rules already make it unambiguous.
     const std::string key(path);
     MeshHandle mesh = m_meshes.Acquire(key);
@@ -139,7 +139,7 @@ MeshHandle ResourceManager::LoadMesh(std::string_view path) {
     return mesh;
 }
 
-void ResourceManager::UnloadMesh(MeshHandle mesh) {
+void GPUResourceManager::UnloadMesh(MeshHandle mesh) {
     if (mesh.id == m_fallbackMesh.id) {
         return;
     }
@@ -150,7 +150,7 @@ void ResourceManager::UnloadMesh(MeshHandle mesh) {
     }
 }
 
-TextureHandle ResourceManager::LoadTexture(std::string_view path) {
+TextureHandle GPUResourceManager::LoadTexture(std::string_view path) {
     const std::string key(path);
     TextureHandle texture = m_textures.Acquire(key);
     if (texture.id != 0) {
@@ -172,7 +172,7 @@ TextureHandle ResourceManager::LoadTexture(std::string_view path) {
     return texture;
 }
 
-void ResourceManager::UnloadTexture(TextureHandle texture) {
+void GPUResourceManager::UnloadTexture(TextureHandle texture) {
     if (texture.id == m_fallbackTexture.id) {
         return;
     }
@@ -183,7 +183,7 @@ void ResourceManager::UnloadTexture(TextureHandle texture) {
     }
 }
 
-ShaderHandle ResourceManager::LoadShader(std::string_view vertexPath,
+ShaderHandle GPUResourceManager::LoadShader(std::string_view vertexPath,
                                          std::string_view fragmentPath) {
     // '|' is not allowed in a virtual path, so two different pairs never give the same key.
     const std::string key = std::string(vertexPath) + '|' + std::string(fragmentPath);
@@ -206,7 +206,7 @@ ShaderHandle ResourceManager::LoadShader(std::string_view vertexPath,
     return shader;
 }
 
-void ResourceManager::UnloadShader(ShaderHandle shader) {
+void GPUResourceManager::UnloadShader(ShaderHandle shader) {
     if (shader.id == m_fallbackShader.id) {
         return;
     }
@@ -217,17 +217,17 @@ void ResourceManager::UnloadShader(ShaderHandle shader) {
     }
 }
 
-MeshHandle ResourceManager::UseFallbackMesh(std::string_view path) const {
+MeshHandle GPUResourceManager::UseFallbackMesh(std::string_view path) const {
     LogWarn("Using the fallback mesh for '{}'", path);
     return m_fallbackMesh;
 }
 
-TextureHandle ResourceManager::UseFallbackTexture(std::string_view path) const {
+TextureHandle GPUResourceManager::UseFallbackTexture(std::string_view path) const {
     LogWarn("Using the fallback texture for '{}'", path);
     return m_fallbackTexture;
 }
 
-ShaderHandle ResourceManager::UseFallbackShader(std::string_view vertexPath,
+ShaderHandle GPUResourceManager::UseFallbackShader(std::string_view vertexPath,
                                                 std::string_view fragmentPath) const {
     LogWarn("Using the fallback shader for '{}|{}'", vertexPath, fragmentPath);
     return m_fallbackShader;

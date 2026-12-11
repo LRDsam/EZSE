@@ -50,11 +50,11 @@ add_library(EZSEEngine STATIC
     include/EZSE/Engine/Engine.h
     include/EZSE/Engine/InputState.h
     include/EZSE/Engine/Resources/Gltf.h
+    include/EZSE/Engine/Resources/GPUResourceManager.h
     include/EZSE/Engine/Resources/Image.h
     include/EZSE/Engine/Resources/MeshData.h
     include/EZSE/Engine/Resources/Obj.h
     include/EZSE/Engine/Resources/ResourceCache.h
-    include/EZSE/Engine/Resources/ResourceManager.h
     include/EZSE/Engine/Resources/SceneData.h
     include/EZSE/Engine/SimulationTime.h
     include/EZSE/Engine/Systems/CameraSystem.h
@@ -75,9 +75,9 @@ add_library(EZSEEngine STATIC
     src/Engine.cpp
     src/InputState.cpp
     src/Resources/Gltf.cpp
+    src/Resources/GPUResourceManager.cpp
     src/Resources/Image.cpp
     src/Resources/Obj.cpp
-    src/Resources/ResourceManager.cpp
     src/Systems/CameraSystem.cpp
     src/Systems/DebugDrawSystem.cpp
     src/Systems/LightSystem.cpp

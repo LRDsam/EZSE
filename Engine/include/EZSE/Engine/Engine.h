@@ -5,7 +5,7 @@
 #include "EZSE/Engine/Debug/DebugDraw.h"
 #include "EZSE/Engine/Debug/DebugUI.h"
 #include "EZSE/Engine/InputState.h"
-#include "EZSE/Engine/Resources/ResourceManager.h"
+#include "EZSE/Engine/Resources/GPUResourceManager.h"
 #include "EZSE/Engine/SimulationTime.h"
 
 #include "EZSE/ECS/World.h"
@@ -86,7 +86,7 @@ public:
 
     Renderer& GetRenderer();
 
-    ResourceManager& GetResources();
+    GPUResourceManager& GetGPUResources();
 
     DebugUI& GetDebugUI();
 
@@ -108,7 +108,7 @@ private:
     std::unique_ptr<Renderer> m_renderer;
     VirtualFileSystem m_fileSystem;
     // Empty when running headless: it uploads to the GPU through the Renderer.
-    std::optional<ResourceManager> m_resources;
+    std::optional<GPUResourceManager> m_gpuResources;
     DebugUI m_debugUI;
     // Enabled only with a window; declared after m_window, which the constructor reads for it.
     DebugDraw m_debugDraw;

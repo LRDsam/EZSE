@@ -131,7 +131,7 @@ Engine::Engine(std::unique_ptr<Window> window, std::unique_ptr<Renderer> rendere
       // m_tickDuration is declared before m_simulationTime, so it is already set here.
       m_simulationTime{.tickSeconds = std::chrono::duration<float>(m_tickDuration).count()} {
     if (!IsHeadless()) {
-        m_resources.emplace(*m_renderer, m_fileSystem);
+        m_gpuResources.emplace(*m_renderer, m_fileSystem);
     }
     m_world.RegisterComponent<Transform>();
     m_world.RegisterComponent<MeshRenderer>();
@@ -224,9 +224,9 @@ Renderer& Engine::GetRenderer() {
     return *m_renderer;
 }
 
-ResourceManager& Engine::GetResources() {
+GPUResourceManager& Engine::GetGPUResources() {
     EZSE_ASSERT(!IsHeadless(), "There are no resources when running headless");
-    return *m_resources;
+    return *m_gpuResources;
 }
 
 DebugUI& Engine::GetDebugUI() {

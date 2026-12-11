@@ -443,7 +443,7 @@ ezse::Entity CreateSimulation(ezse::World& world) {
 // What is only there to be seen: resources, meshes, the cubes and the room, lights, the camera,
 // the debug panels and the systems for keyboard and mouse. Only with a window.
 void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
-    ezse::ResourceManager& resources = engine.GetResources();
+    ezse::GPUResourceManager& resources = engine.GetGPUResources();
     ezse::World& world = engine.GetWorld();
     world.RegisterComponent<CameraController>();
 
