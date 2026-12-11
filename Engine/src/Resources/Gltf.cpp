@@ -180,11 +180,11 @@ std::optional<SceneData> ParseGltf(std::span<const std::uint8_t> fileBytes) {
                 return std::nullopt;
             }
 
-            ScenePrimitive prim;
+            SceneSubmesh submesh;
             // resize value-initializes each Vertex, so a missing TEXCOORD_0 leaves uv at (0, 0).
-            prim.mesh.vertices.resize(posAccessor->count);
+            submesh.mesh.vertices.resize(posAccessor->count);
             for (cgltf_size v = 0; v < posAccessor->count; ++v) {
-                Vertex& vertex = prim.mesh.vertices[v];
+                Vertex& vertex = submesh.mesh.vertices[v];
                 bool read = cgltf_accessor_read_float(posAccessor, v, vertex.position, 3)
                     && cgltf_accessor_read_float(normalAccessor, v, vertex.normal, 3);
                 if (texAccessor != nullptr) {
@@ -201,28 +201,28 @@ std::optional<SceneData> ParseGltf(std::span<const std::uint8_t> fileBytes) {
 
             // cgltf_validate has already checked that no index points past the last vertex.
             if (cgltfPrim->indices != nullptr) {
-                prim.mesh.indices.resize(cgltfPrim->indices->count);
+                submesh.mesh.indices.resize(cgltfPrim->indices->count);
                 for (cgltf_size index = 0; index < cgltfPrim->indices->count; ++index) {
                     // glTF stores indices in at most 32 bits, so the cast loses nothing.
                     const cgltf_size value = cgltf_accessor_read_index(cgltfPrim->indices, index);
-                    prim.mesh.indices[index] = static_cast<std::uint32_t>(value);
+                    submesh.mesh.indices[index] = static_cast<std::uint32_t>(value);
                 }
             } else {
                 // Without indices the vertices are already in triangle order: 0, 1, 2 is the
                 // first triangle, 3, 4, 5 the second, and so on.
-                prim.mesh.indices.resize(prim.mesh.vertices.size());
-                for (std::size_t index = 0; index < prim.mesh.vertices.size(); ++index) {
-                    prim.mesh.indices[index] = static_cast<std::uint32_t>(index);
+                submesh.mesh.indices.resize(submesh.mesh.vertices.size());
+                for (std::size_t index = 0; index < submesh.mesh.vertices.size(); ++index) {
+                    submesh.mesh.indices[index] = static_cast<std::uint32_t>(index);
                 }
             }
 
-            // Without a material, prim.material stays -1: the default material.
+            // Without a material, submesh.material stays -1: the default material.
             if (cgltfPrim->material != nullptr) {
-                prim.material =
+                submesh.material =
                     static_cast<int>(cgltf_material_index(data.get(), cgltfPrim->material));
             }
 
-            mesh.primitives.push_back(std::move(prim));
+            mesh.submeshes.push_back(std::move(submesh));
         }
     }
 

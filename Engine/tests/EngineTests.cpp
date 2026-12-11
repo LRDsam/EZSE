@@ -363,26 +363,26 @@ void TestParseGltf() {
     Check(full.has_value(), "ParseGltf: a triangle with indices, uv and a material parses");
     if (full) {
         Check(full->meshes.size() == 1 && full->meshes[0].name == "Triangle" &&
-                  full->meshes[0].primitives.size() == 1,
-              "ParseGltf: one mesh with its name and one primitive");
+                  full->meshes[0].submeshes.size() == 1,
+              "ParseGltf: one mesh with its name and one submesh");
         Check(full->materials.size() == 2 && full->materials[1].name == "Paint" &&
                   NearlyEqual(full->materials[1].baseColor, {0.5f, 0.25f, 1.0f}),
               "ParseGltf: materials keep their order, name and color without alpha");
         Check(NearlyEqual(full->materials[0].baseColor, {1.0f, 1.0f, 1.0f}),
               "ParseGltf: a material without pbrMetallicRoughness is white");
-        if (full->meshes.size() == 1 && full->meshes[0].primitives.size() == 1) {
-            const ezse::ScenePrimitive& primitive = full->meshes[0].primitives[0];
-            Check(primitive.material == 1, "ParseGltf: a primitive points at its material");
-            Check(primitive.mesh.vertices.size() == 3 && IndicesAre(primitive.mesh, {0, 1, 2}),
+        if (full->meshes.size() == 1 && full->meshes[0].submeshes.size() == 1) {
+            const ezse::SceneSubmesh& submesh = full->meshes[0].submeshes[0];
+            Check(submesh.material == 1, "ParseGltf: a submesh points at its material");
+            Check(submesh.mesh.vertices.size() == 3 && IndicesAre(submesh.mesh, {0, 1, 2}),
                   "ParseGltf: 3 vertices and the indices from the file");
-            if (primitive.mesh.vertices.size() == 3) {
-                const ezse::Vertex& corner = primitive.mesh.vertices[1];
+            if (submesh.mesh.vertices.size() == 3) {
+                const ezse::Vertex& corner = submesh.mesh.vertices[1];
                 Check(corner.position[0] == 1.0f && corner.position[1] == 0.0f &&
                           corner.position[2] == 0.0f && corner.normal[2] == 1.0f,
                       "ParseGltf: a vertex gets its position and normal");
-                Check(UvIs(primitive.mesh.vertices[0], 0.0f, 1.0f) &&
-                          UvIs(primitive.mesh.vertices[1], 1.0f, 1.0f) &&
-                          UvIs(primitive.mesh.vertices[2], 0.0f, 0.0f),
+                Check(UvIs(submesh.mesh.vertices[0], 0.0f, 1.0f) &&
+                          UvIs(submesh.mesh.vertices[1], 1.0f, 1.0f) &&
+                          UvIs(submesh.mesh.vertices[2], 0.0f, 0.0f),
                       "ParseGltf: v becomes 1 - v");
             }
         }
@@ -392,16 +392,16 @@ void TestParseGltf() {
     const std::optional<ezse::SceneData> bare = ParseGltfText(MakeGltf(R"(,
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}}]}])"));
     Check(bare.has_value() && bare->materials.empty() && bare->meshes.size() == 1 &&
-              bare->meshes[0].name.empty() && bare->meshes[0].primitives.size() == 1,
+              bare->meshes[0].name.empty() && bare->meshes[0].submeshes.size() == 1,
           "ParseGltf: a primitive with only POSITION and NORMAL parses");
-    if (bare && bare->meshes.size() == 1 && bare->meshes[0].primitives.size() == 1) {
-        const ezse::ScenePrimitive& primitive = bare->meshes[0].primitives[0];
-        Check(IndicesAre(primitive.mesh, {0, 1, 2}),
+    if (bare && bare->meshes.size() == 1 && bare->meshes[0].submeshes.size() == 1) {
+        const ezse::SceneSubmesh& submesh = bare->meshes[0].submeshes[0];
+        Check(IndicesAre(submesh.mesh, {0, 1, 2}),
               "ParseGltf: without indices they become 0, 1, 2");
-        Check(primitive.mesh.vertices.size() == 3 &&
-                  UvIs(primitive.mesh.vertices[1], 0.0f, 0.0f),
+        Check(submesh.mesh.vertices.size() == 3 &&
+                  UvIs(submesh.mesh.vertices[1], 0.0f, 0.0f),
               "ParseGltf: without TEXCOORD_0 the uv is (0, 0)");
-        Check(primitive.material == -1, "ParseGltf: without a material the index is -1");
+        Check(submesh.material == -1, "ParseGltf: without a material the index is -1");
     }
 
     std::cout << "(the next check logs a warning on purpose)\n";
@@ -411,7 +411,7 @@ void TestParseGltf() {
             {"attributes": {"POSITION": 0, "NORMAL": 1}}
         ]}])"));
     Check(points.has_value() && points->meshes.size() == 1 &&
-              points->meshes[0].primitives.size() == 1,
+              points->meshes[0].submeshes.size() == 1,
           "ParseGltf: a primitive of points is skipped, the triangles stay");
 
     std::cout << "(the next five checks log an error on purpose)\n";
