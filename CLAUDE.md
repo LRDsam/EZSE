@@ -63,7 +63,10 @@ een laptop. Afspraken (vanaf 12 november 2026):
   geregeld binnen (`git merge main`), zodat de verschillen klein blijven. Laptop en pc wisselen
   alles via GitHub.
 - **Nummering van stappen**: de stappen voor de game zijn 32, 33, 34 en verder (zie de roadmap
-  van de game); de render-kant begint bij **stap 40**.
+  van de game; na stap 39 gaat de game door met 40). De render-kant heeft een eigen reeks met een
+  R: **R1, R2, ...**, met branches als `render-r1-shadows`. Zo botsen de nummers nooit, en zie je
+  aan een nummer welke kant het is (vastgelegd op 15 december 2026; eerst begon de render-kant
+  bij 40, maar daar was nog niets mee gedaan).
 - **Besluiten** worden bij het mergen hernummerd: wie als tweede in `main` merget, schuift zijn
   besluiten op naar de eerstvolgende vrije nummers.
 
@@ -1001,7 +1004,7 @@ cast en `PhysicsScene::ShapeCast` (ontwerp in besluiten 358 tot en met 363; drie
 Stap 39 (een level uit Blender, fase 2 van de game) op branch `step-39-gltf`; het ontwerp staat in `docs/physics.md` van de game (hoofdstuk 7, besluiten 35 tot en met 41 daar): een `.glb` gelezen met cgltf door `ParseGltf` naar een eigen `SceneData`, de botsingen als boxen uit Blender. In delen: **39a** cgltf in `ThirdParty/` af (besluit 366, door Claude); **39b** `ParseGltf` (ontwerp in besluiten 367 tot en met 370; 39b-1 meshes en materialen, 39b-2 de nodes). 39b is af: 39b-1 meshes en materialen (besluit 371, 17 checks in `EngineTests`), 39b-2 de nodes met een `Transform` in de wereld en `Scale` voor `Vec3` (besluiten 372 en 373, 10 checks in `EngineTests` en 5 in `MathTests`), door de gebruiker geschreven. **39c** een `.glb` laden (ontwerp in besluiten 374 tot en met 379, gekozen tijdens het bouwen in besluit 380: `LoadSceneData` in `Gltf.h`, ook headless, en `LoadMesh(key, data)` met de sleutel `pad#mesh/submesh`; een entity per submesh; de hernoemingen `ScenePrimitive` naar `SceneSubmesh` en `ResourceManager` naar `GPUResourceManager`); af (14 december 2026): `LoadSceneData`, `LoadMesh(key, data)` en `ValidateMeshData` met tests, en de `Client` laadt een `.glb` uit Blender (door de gebruiker getest). 39d tot en met 39f zijn in de game af (15 december 2026: het level als entities met `zs::LoadLevel`, de `UBX_`-nodes als box-`Collider`s op hun object of op een eigen entity, en het level uit Blender in plaats van de testscene; in `docs/physics.md` van de game, besluiten 42 tot en met 44), zonder wijzigingen in EZSE. Stap 39 is af en op 15 december 2026 in `main` gemerged (fast-forward), van branch `step-39-gltf`. Daarmee is fase 2 van de game af.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
-branches `render-...`, met stapnummers vanaf 40; zie "Branches" onder Werkwijze.
+branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.
 
 De route van besluit 149 (22 assets, 23 texturen, 24 materialen) is af.
 
