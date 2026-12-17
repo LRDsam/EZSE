@@ -5,6 +5,8 @@ add_library(EZSEECS STATIC
     include/EZSE/ECS/Entity.h
     include/EZSE/ECS/EntityManager.h
     include/EZSE/ECS/EntitySet.h
+    include/EZSE/ECS/Query.h
+    include/EZSE/ECS/QueryManager.h
     include/EZSE/ECS/Resource.h
     include/EZSE/ECS/Signature.h
     include/EZSE/ECS/System.h
@@ -14,6 +16,8 @@ add_library(EZSEECS STATIC
     src/ComponentManager.cpp
     src/EntityManager.cpp
     src/EntitySet.cpp
+    src/Query.cpp
+    src/QueryManager.cpp
     src/SystemManager.cpp
     src/World.cpp
 )

@@ -1,8 +1,7 @@
 #pragma once
 
 #include "EZSE/ECS/Entity.h"
-#include "EZSE/ECS/EntitySet.h"
-#include "EZSE/ECS/Signature.h"
+#include "EZSE/ECS/Query.h"
 
 #include <span>
 
@@ -11,16 +10,14 @@ namespace ezse {
 class World;
 
 // The base of every system: a game derives from it and adds it with World::AddSystem, which gives
-// it a signature. The World keeps the list of entities that have at least those components.
+// it the query of a signature: the entities that have at least those components.
 class System {
 public:
     virtual ~System() = default;
 
-    // The entities that match the signature, in no fixed order. Valid until the next change of
-    // the components or entities of the World: while going through it, do not add or remove
-    // components of this signature and do not destroy entities; note them and do it afterwards.
+    // The entities of its query; see Query::GetEntities for how long they stay valid.
     std::span<const Entity> GetEntities() const {
-        return m_entities.GetEntities();
+        return m_query->GetEntities();
     }
 
 protected:
@@ -31,9 +28,9 @@ protected:
 
 private:
     friend class SystemManager;
+    friend class World;
 
-    Signature m_signature;
-    EntitySet m_entities;
+    const Query* m_query = nullptr;
 };
 
 } // namespace ezse

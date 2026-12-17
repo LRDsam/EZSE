@@ -3,6 +3,7 @@
 #include "EZSE/ECS/ComponentManager.h"
 #include "EZSE/ECS/Entity.h"
 #include "EZSE/ECS/EntityManager.h"
+#include "EZSE/ECS/QueryManager.h"
 #include "EZSE/ECS/Resource.h"
 #include "EZSE/ECS/Signature.h"
 #include "EZSE/ECS/SystemManager.h"
@@ -22,7 +23,7 @@ namespace ezse {
 class World {
 public:
     Entity CreateEntity();
-    // Removes all its components and takes it out of every system. Must be alive (asserts).
+    // Removes all its components and takes it out of every query. Must be alive (asserts).
     void DestroyEntity(Entity entity);
     bool IsAlive(Entity entity) const;
 
@@ -30,7 +31,7 @@ public:
     // Engine registers its own components (Transform, MeshRenderer and so on).
     template <typename T> void RegisterComponent();
     // The entity must be alive and must not have this component yet (asserts). Puts the entity in
-    // every system whose signature it now matches.
+    // every query whose signature it now matches.
     template <typename T> void AddComponent(Entity entity, T component);
     // The entity must have this component (asserts).
     template <typename T> void RemoveComponent(Entity entity);
@@ -39,8 +40,8 @@ public:
     template <typename T> T& GetComponent(Entity entity);
     template <typename T> bool HasComponent(Entity entity) const;
 
-    // Makes a system of type T from args, gives it the signature and the entities that already
-    // match, and returns it. It runs in SystemPhase::Simulation, in the given group, after the
+    // Makes a system of type T from args, gives it the query of the signature (shared with every
+    // system and query of the same signature), and returns it. It runs in SystemPhase::Simulation, in the given group, after the
     // systems added to that group before it. An empty signature: the system gets no entities (for
     // work that is not per entity, such as reading the keyboard).
     template <typename T, typename... Args>
@@ -48,6 +49,10 @@ public:
     // The same for SystemPhase::Presentation: the group sets the phase too.
     template <typename T, typename... Args>
     T& AddSystem(PresentationGroup group, Signature signature, Args&&... args);
+
+    // The query of a signature, made or shared: the entities that have at least those components,
+    // kept up to date. The reference stays valid as long as the World.
+    const Query& AddQuery(Signature signature);
 
     // Makes the one object of type T from args; the World owns it and destroys it after all
     // systems. Once per type (asserts). The reference stays valid as long as the World.
@@ -61,14 +66,19 @@ public:
     void Update(SystemPhase systemPhase, float deltaTime);
 
 private:
-    // Gives a system that was just added every living entity that matches its signature.
-    void AddExistingEntities(System& system);
+    // The query of a signature: the existing one, or a new one with every living entity that
+    // matches.
+    Query& GetOrAddQuery(Signature signature);
+    // Gives a query that was just added every living entity that matches its signature.
+    void AddExistingEntities(Query& query);
 
     // Declared before the systems, so it is destroyed after them: systems keep references to
     // resources.
     std::vector<std::unique_ptr<IResource>> m_resources; // index: ResourceType<T>(), may hold nulls
     EntityManager m_entities;
     ComponentManager m_components;
+    // Declared before the systems, so it is destroyed after them: systems point to their query.
+    QueryManager m_queries;
     SystemManager m_systems;
 };
 
@@ -81,14 +91,14 @@ template <typename T>
 void World::AddComponent(Entity entity, T component) {
     EZSE_ASSERT(IsAlive(entity), "Cannot add a component to an entity that is not alive");
     m_components.Add<T>(entity, std::move(component));
-    m_systems.EntitySignatureChanged(entity, m_components.GetSignature(entity));
+    m_queries.EntitySignatureChanged(entity, m_components.GetSignature(entity));
 }
 
 template <typename T>
 void World::RemoveComponent(Entity entity) {
     EZSE_ASSERT(IsAlive(entity), "Cannot remove a component from an entity that is not alive");
     m_components.Remove<T>(entity);
-    m_systems.EntitySignatureChanged(entity, m_components.GetSignature(entity));
+    m_queries.EntitySignatureChanged(entity, m_components.GetSignature(entity));
 }
 
 template <typename T>
@@ -106,9 +116,8 @@ template <typename T, typename... Args>
 T& World::AddSystem(SimulationGroup group, Signature signature, Args&&... args) {
     T& system = m_systems.Add<T>(SystemPhase::Simulation,
                                  static_cast<std::size_t>(group),
-                                 signature,
                                  std::forward<Args>(args)...);
-    AddExistingEntities(system);
+    system.m_query = &GetOrAddQuery(signature);
     return system;
 }
 
@@ -116,9 +125,8 @@ template <typename T, typename... Args>
 T& World::AddSystem(PresentationGroup group, Signature signature, Args&&... args) {
     T& system = m_systems.Add<T>(SystemPhase::Presentation,
                                  static_cast<std::size_t>(group),
-                                 signature,
                                  std::forward<Args>(args)...);
-    AddExistingEntities(system);
+    system.m_query = &GetOrAddQuery(signature);
     return system;
 }
 

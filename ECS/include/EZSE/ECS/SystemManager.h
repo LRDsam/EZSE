@@ -1,7 +1,5 @@
 #pragma once
 
-#include "EZSE/ECS/Entity.h"
-#include "EZSE/ECS/Signature.h"
 #include "EZSE/ECS/System.h"
 #include "EZSE/ECS/SystemPhase.h"
 
@@ -16,16 +14,10 @@ namespace ezse {
 
 class SystemManager {
 public:
-    // Empty signature means the system will have no entities. The group is the index of a
-    // SimulationGroup or PresentationGroup; World::AddSystem takes the enums.
+    // The group is the index of a SimulationGroup or PresentationGroup; World::AddSystem takes the
+    // enums and gives the system its query.
     template <typename T, typename... Args>
-    T& Add(SystemPhase systemPhase, std::size_t group, Signature signature, Args&&... args);
-
-    // Puts the entity in every system whose signature it matches, and takes it out of the others.
-    void EntitySignatureChanged(Entity entity, Signature signature);
-    // The same for one system only: for a system that was just added.
-    static void EntitySignatureChanged(System& system, Entity entity, Signature signature);
-    void EntityDestroyed(Entity entity);
+    T& Add(SystemPhase systemPhase, std::size_t group, Args&&... args);
 
     void Update(World& world, SystemPhase systemPhase, float deltaTime);
 
@@ -39,11 +31,9 @@ private:
 };
 
 template <typename T, typename... Args>
-T& SystemManager::Add(SystemPhase systemPhase, std::size_t group, Signature signature,
-                      Args&&... args) {
+T& SystemManager::Add(SystemPhase systemPhase, std::size_t group, Args&&... args) {
     EZSE_ASSERT(group < c_maxSystemGroupCount, "System group out of range");
     std::unique_ptr<T> system = std::make_unique<T>(std::forward<Args>(args)...);
-    system->m_signature = signature;
     T& systemRef = *system;
     m_systems[static_cast<std::size_t>(systemPhase)][group].push_back(std::move(system));
     return systemRef;

@@ -3,12 +3,16 @@
 #include "EZSE/ECS/ComponentType.h"
 #include "EZSE/ECS/EntityManager.h"
 #include "EZSE/ECS/EntitySet.h"
+#include "EZSE/ECS/Query.h"
+#include "EZSE/ECS/QueryManager.h"
 #include "EZSE/ECS/Signature.h"
 #include "EZSE/ECS/SystemManager.h"
 #include "EZSE/ECS/SystemPhase.h"
 #include "EZSE/ECS/World.h"
 
+#include <cstddef>
 #include <iostream>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -420,13 +424,11 @@ protected:
     }
 };
 
-// The index of the Update group of each phase, for tests on the SystemManager directly.
+// The index of the Update group of the simulation phase, for tests on the SystemManager directly.
 constexpr std::size_t c_simulationUpdate = static_cast<std::size_t>(ezse::SimulationGroup::Update);
-constexpr std::size_t c_presentationUpdate = static_cast<std::size_t>(
-    ezse::PresentationGroup::Update);
 
-bool SystemHas(const ezse::System& system, ezse::Entity entity) {
-    for (ezse::Entity member : system.GetEntities()) {
+bool Contains(std::span<const ezse::Entity> entities, ezse::Entity entity) {
+    for (ezse::Entity member : entities) {
         if (member.id == entity.id) {
             return true;
         }
@@ -434,70 +436,127 @@ bool SystemHas(const ezse::System& system, ezse::Entity entity) {
     return false;
 }
 
+bool QueryHas(const ezse::Query& query, ezse::Entity entity) {
+    return Contains(query.GetEntities(), entity);
+}
+
+bool SystemHas(const ezse::System& system, ezse::Entity entity) {
+    return Contains(system.GetEntities(), entity);
+}
+
+// Two lists share their storage when they come from the same query. Only meaningful for lists
+// that are not empty: an empty list may have no storage at all.
+bool SameList(std::span<const ezse::Entity> first, std::span<const ezse::Entity> second) {
+    return !first.empty() && first.data() == second.data();
+}
+
 void TestSystemManagerAdd() {
     ezse::SystemManager systems;
     int counter = 0;
     CountingSystem& counting = systems.Add<CountingSystem>(ezse::SystemPhase::Simulation,
-                                                           c_simulationUpdate,
-                                                           ezse::MakeSignature<Health>(), counter);
+                                                           c_simulationUpdate, counter);
     counter = 7;
     Check(counting.counter == 7, "SystemManager Add: a reference argument stays a reference");
 
     for (int i = 0; i < 20; ++i) {
-        systems.Add<PlainSystem>(ezse::SystemPhase::Simulation, c_simulationUpdate,
-                                 ezse::MakeSignature<Speed>());
+        systems.Add<PlainSystem>(ezse::SystemPhase::Simulation, c_simulationUpdate);
     }
     counter = 8;
     Check(counting.counter == 8,
           "SystemManager Add: the returned reference stays valid as systems are added");
-    Check(counting.GetEntities().empty(), "SystemManager Add: a new system has no entities");
 }
 
-void TestSystemManagerSignatureChanged() {
-    ezse::SystemManager systems;
-    PlainSystem& healthSystem = systems.Add<PlainSystem>(ezse::SystemPhase::Simulation,
-                                                         c_simulationUpdate,
-                                                         ezse::MakeSignature<Health>());
-    PlainSystem& movingSystem = systems.Add<PlainSystem>(ezse::SystemPhase::Simulation,
-                                                         c_simulationUpdate,
-                                                         ezse::MakeSignature<Health, Speed>());
+void TestQueryManagerAddFind() {
+    ezse::QueryManager queries;
+    Check(queries.Find(ezse::MakeSignature<Health>()) == nullptr,
+          "QueryManager Find: nothing in an empty manager");
 
-    systems.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health, Speed>());
-    systems.EntitySignatureChanged(ezse::Entity{2}, ezse::MakeSignature<Health>());
-    systems.EntitySignatureChanged(ezse::Entity{3}, ezse::MakeSignature<Speed>());
+    ezse::Query& healthQuery = queries.Add(ezse::MakeSignature<Health>());
+    Check(healthQuery.GetEntities().empty(), "QueryManager Add: a new query has no entities");
+    Check(queries.Find(ezse::MakeSignature<Health>()) == &healthQuery,
+          "QueryManager Find: gives the query that was added for the signature");
+    Check(queries.Find(ezse::MakeSignature<Health, Speed>()) == nullptr,
+          "QueryManager Find: a signature with more components is another query");
 
-    Check(SystemHas(healthSystem, ezse::Entity{1}),
-          "SystemManager: an entity with more components than the system needs belongs to it");
-    Check(SystemHas(healthSystem, ezse::Entity{2}),
-          "SystemManager: an entity with exactly the components belongs to the system");
-    Check(!SystemHas(healthSystem, ezse::Entity{3}),
-          "SystemManager: an entity without a needed component does not belong to the system");
-    Check(SystemHas(movingSystem, ezse::Entity{1}) && movingSystem.GetEntities().size() == 1,
-          "SystemManager: only entity 1 has both components of the second system");
-
-    systems.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health>());
-    Check(!SystemHas(movingSystem, ezse::Entity{1}),
-          "SystemManager: an entity that loses a component leaves the system");
-    Check(SystemHas(healthSystem, ezse::Entity{1}),
-          "SystemManager: the same entity stays in a system it still matches");
+    for (std::size_t bit = 10; bit < 30; ++bit) {
+        ezse::Signature signature;
+        signature.set(bit);
+        queries.Add(signature);
+    }
+    Check(queries.Find(ezse::MakeSignature<Health>()) == &healthQuery,
+          "QueryManager Add: a query stays at its place as more queries are added");
 }
 
-void TestSystemManagerEntityDestroyed() {
-    ezse::SystemManager systems;
-    PlainSystem& healthSystem = systems.Add<PlainSystem>(ezse::SystemPhase::Simulation,
-                                                         c_simulationUpdate,
-                                                         ezse::MakeSignature<Health>());
-    PlainSystem& movingSystem = systems.Add<PlainSystem>(ezse::SystemPhase::Simulation,
-                                                         c_simulationUpdate,
-                                                         ezse::MakeSignature<Health, Speed>());
-    systems.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health, Speed>());
-    systems.EntitySignatureChanged(ezse::Entity{2}, ezse::MakeSignature<Health>());
+void TestQueryManagerSignatureChanged() {
+    ezse::QueryManager queries;
+    ezse::Query& healthQuery = queries.Add(ezse::MakeSignature<Health>());
+    ezse::Query& movingQuery = queries.Add(ezse::MakeSignature<Health, Speed>());
 
-    systems.EntityDestroyed(ezse::Entity{1});
-    Check(!SystemHas(healthSystem, ezse::Entity{1}) && !SystemHas(movingSystem, ezse::Entity{1}),
-          "SystemManager EntityDestroyed: the entity leaves every system");
-    Check(SystemHas(healthSystem, ezse::Entity{2}),
-          "SystemManager EntityDestroyed: other entities stay");
+    queries.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health, Speed>());
+    queries.EntitySignatureChanged(ezse::Entity{2}, ezse::MakeSignature<Health>());
+    queries.EntitySignatureChanged(ezse::Entity{3}, ezse::MakeSignature<Speed>());
+
+    Check(QueryHas(healthQuery, ezse::Entity{1}),
+          "QueryManager: an entity with more components than the query needs belongs to it");
+    Check(QueryHas(healthQuery, ezse::Entity{2}),
+          "QueryManager: an entity with exactly the components belongs to the query");
+    Check(!QueryHas(healthQuery, ezse::Entity{3}),
+          "QueryManager: an entity without a needed component does not belong to the query");
+    Check(QueryHas(movingQuery, ezse::Entity{1}) && movingQuery.GetEntities().size() == 1,
+          "QueryManager: only entity 1 has both components of the second query");
+
+    queries.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health, Speed>());
+    Check(healthQuery.GetEntities().size() == 2 && movingQuery.GetEntities().size() == 1,
+          "QueryManager: the same signature again adds nothing twice");
+
+    queries.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health>());
+    Check(!QueryHas(movingQuery, ezse::Entity{1}),
+          "QueryManager: an entity that loses a component leaves the query");
+    Check(QueryHas(healthQuery, ezse::Entity{1}),
+          "QueryManager: the same entity stays in a query it still matches");
+}
+
+void TestQueryManagerOneQuery() {
+    ezse::QueryManager queries;
+    ezse::Query& first = queries.Add(ezse::MakeSignature<Health>());
+    ezse::Query& second = queries.Add(ezse::MakeSignature<Speed>());
+
+    ezse::QueryManager::EntitySignatureChanged(second, ezse::Entity{1},
+                                               ezse::MakeSignature<Health, Speed>());
+    Check(QueryHas(second, ezse::Entity{1}),
+          "QueryManager one query: the entity enters the given query");
+    Check(!QueryHas(first, ezse::Entity{1}),
+          "QueryManager one query: other queries are left alone");
+}
+
+void TestQueryManagerEntityDestroyed() {
+    ezse::QueryManager queries;
+    ezse::Query& healthQuery = queries.Add(ezse::MakeSignature<Health>());
+    ezse::Query& movingQuery = queries.Add(ezse::MakeSignature<Health, Speed>());
+    queries.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health, Speed>());
+    queries.EntitySignatureChanged(ezse::Entity{2}, ezse::MakeSignature<Health>());
+
+    queries.EntityDestroyed(ezse::Entity{1});
+    Check(!QueryHas(healthQuery, ezse::Entity{1}) && !QueryHas(movingQuery, ezse::Entity{1}),
+          "QueryManager EntityDestroyed: the entity leaves every query");
+    Check(QueryHas(healthQuery, ezse::Entity{2}),
+          "QueryManager EntityDestroyed: other entities stay");
+}
+
+void TestQueryManagerEmptySignature() {
+    ezse::QueryManager queries;
+    ezse::Query& emptyQuery = queries.Add(ezse::MakeSignature<>());
+    ezse::Query& healthQuery = queries.Add(ezse::MakeSignature<Health>());
+
+    queries.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health>());
+    queries.EntitySignatureChanged(ezse::Entity{2}, ezse::Signature{});
+    Check(emptyQuery.GetEntities().empty(), "Empty signature: the query gets no entities");
+    Check(QueryHas(healthQuery, ezse::Entity{1}),
+          "Empty signature: other queries still get their entities");
+
+    queries.EntitySignatureChanged(ezse::Entity{1}, ezse::Signature{});
+    Check(!QueryHas(healthQuery, ezse::Entity{1}) && emptyQuery.GetEntities().empty(),
+          "Empty signature: an entity that loses its last component leaves its queries");
 }
 
 void TestWorldComponents() {
@@ -615,26 +674,6 @@ void TestWorldUpdateComponents() {
           "World Update: an entity outside the system is left alone");
 }
 
-void TestEmptySignatureSystem() {
-    ezse::SystemManager systems;
-    PlainSystem& globalSystem = systems.Add<PlainSystem>(ezse::SystemPhase::Simulation,
-                                                         c_simulationUpdate,
-                                                         ezse::MakeSignature<>());
-    PlainSystem& healthSystem = systems.Add<PlainSystem>(ezse::SystemPhase::Simulation,
-                                                         c_simulationUpdate,
-                                                         ezse::MakeSignature<Health>());
-
-    systems.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health>());
-    systems.EntitySignatureChanged(ezse::Entity{2}, ezse::Signature{});
-    Check(globalSystem.GetEntities().empty(), "Empty signature: the system gets no entities");
-    Check(SystemHas(healthSystem, ezse::Entity{1}),
-          "Empty signature: other systems still get their entities");
-
-    systems.EntitySignatureChanged(ezse::Entity{1}, ezse::Signature{});
-    Check(!SystemHas(healthSystem, ezse::Entity{1}),
-          "Empty signature: an entity that loses its last component leaves its systems");
-}
-
 void TestWorldEmptySignatureSystem() {
     ezse::World world;
     world.RegisterComponent<Health>();
@@ -654,22 +693,23 @@ void TestWorldEmptySignatureSystem() {
           "World Update: a system with an empty signature still runs");
 }
 
-void TestSystemManagerPhasesEntities() {
-    ezse::SystemManager systems;
-    PlainSystem& simulation =
-        systems.Add<PlainSystem>(ezse::SystemPhase::Simulation, c_simulationUpdate,
-                                 ezse::MakeSignature<Health>());
-    PlainSystem& presentation =
-        systems.Add<PlainSystem>(ezse::SystemPhase::Presentation, c_presentationUpdate,
-                                 ezse::MakeSignature<Health>());
+void TestWorldPhasesAndGroupsEntities() {
+    ezse::World world;
+    world.RegisterComponent<Health>();
+    PlainSystem& preUpdate = world.AddSystem<PlainSystem>(ezse::SimulationGroup::PreUpdate,
+                                                          ezse::MakeSignature<Health>());
+    PlainSystem& render = world.AddSystem<PlainSystem>(ezse::PresentationGroup::Render,
+                                                       ezse::MakeSignature<Health>());
 
-    systems.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health>());
-    Check(SystemHas(simulation, ezse::Entity{1}) && SystemHas(presentation, ezse::Entity{1}),
-          "SystemManager phases: an entity enters matching systems in every phase");
+    const ezse::Entity entity = world.CreateEntity();
+    world.AddComponent(entity, Health{10});
+    Check(SystemHas(preUpdate, entity) && SystemHas(render, entity),
+          "World phases and groups: an entity enters matching systems in every phase and group");
 
-    systems.EntityDestroyed(ezse::Entity{1});
-    Check(!SystemHas(simulation, ezse::Entity{1}) && !SystemHas(presentation, ezse::Entity{1}),
-          "SystemManager phases: a destroyed entity leaves the systems in every phase");
+    world.DestroyEntity(entity);
+    Check(!SystemHas(preUpdate, entity) && !SystemHas(render, entity),
+          "World phases and groups: a destroyed entity leaves the systems in every phase and "
+          "group");
 }
 
 void TestWorldUpdatePhases() {
@@ -706,24 +746,6 @@ void TestWorldUpdatePhases() {
           "World Update phases: a phase can run more than once without the other phase");
 }
 
-void TestSystemManagerGroupsEntities() {
-    ezse::SystemManager systems;
-    PlainSystem& preUpdate = systems.Add<PlainSystem>(
-        ezse::SystemPhase::Simulation, static_cast<std::size_t>(ezse::SimulationGroup::PreUpdate),
-        ezse::MakeSignature<Health>());
-    PlainSystem& render = systems.Add<PlainSystem>(
-        ezse::SystemPhase::Presentation, static_cast<std::size_t>(ezse::PresentationGroup::Render),
-        ezse::MakeSignature<Health>());
-
-    systems.EntitySignatureChanged(ezse::Entity{1}, ezse::MakeSignature<Health>());
-    Check(SystemHas(preUpdate, ezse::Entity{1}) && SystemHas(render, ezse::Entity{1}),
-          "SystemManager groups: an entity enters matching systems in every group");
-
-    systems.EntityDestroyed(ezse::Entity{1});
-    Check(!SystemHas(preUpdate, ezse::Entity{1}) && !SystemHas(render, ezse::Entity{1}),
-          "SystemManager groups: a destroyed entity leaves the systems in every group");
-}
-
 void TestWorldUpdateGroups() {
     ezse::World world;
     std::vector<int> numbers;
@@ -758,6 +780,78 @@ void TestWorldUpdateGroups() {
     Check(numbers == std::vector<int>{10, 11, 20, 30, 31},
           "World Update groups: Update, then PostUpdate, then Render; within a group in the "
           "order of adding");
+}
+
+void TestWorldAddQuery() {
+    ezse::World world;
+    world.RegisterComponent<Health>();
+    world.RegisterComponent<Speed>();
+    const ezse::Entity first = world.CreateEntity();
+    const ezse::Entity destroyed = world.CreateEntity();
+    const ezse::Entity fast = world.CreateEntity();
+    world.AddComponent(first, Health{10});
+    world.AddComponent(destroyed, Health{20});
+    world.AddComponent(fast, Speed{2.0f});
+    world.DestroyEntity(destroyed);
+
+    const ezse::Query& query = world.AddQuery(ezse::MakeSignature<Health>());
+    Check(QueryHas(query, first) && query.GetEntities().size() == 1,
+          "World AddQuery: a new query gets the living entities it matches, and only those");
+
+    const ezse::Entity later = world.CreateEntity();
+    world.AddComponent(later, Health{30});
+    Check(QueryHas(query, later), "World AddQuery: an entity that matches later enters the query");
+
+    world.RemoveComponent<Health>(first);
+    Check(!QueryHas(query, first),
+          "World AddQuery: an entity that no longer matches leaves the query");
+
+    world.DestroyEntity(later);
+    Check(query.GetEntities().empty(), "World AddQuery: a destroyed entity leaves the query");
+}
+
+void TestWorldSharedQuery() {
+    ezse::World world;
+    world.RegisterComponent<Health>();
+    world.RegisterComponent<Speed>();
+    const ezse::Entity entity = world.CreateEntity();
+    world.AddComponent(entity, Health{10});
+    world.AddComponent(entity, Speed{2.0f});
+
+    const ezse::Query& first = world.AddQuery(ezse::MakeSignature<Health>());
+    const ezse::Query& second = world.AddQuery(ezse::MakeSignature<Health>());
+    Check(&first == &second, "World AddQuery: the same signature gives the same query");
+    Check(&world.AddQuery(ezse::MakeSignature<Health, Speed>()) != &first,
+          "World AddQuery: another signature gives another query");
+
+    PlainSystem& system = world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update,
+                                                       ezse::MakeSignature<Health>());
+    PlainSystem& other = world.AddSystem<PlainSystem>(ezse::PresentationGroup::Update,
+                                                      ezse::MakeSignature<Health>());
+    Check(SameList(system.GetEntities(), first.GetEntities()),
+          "World AddSystem: a system shares the query of a query added before it");
+    Check(SameList(system.GetEntities(), other.GetEntities()),
+          "World AddSystem: systems with the same signature share their query");
+
+    PlainSystem& moving = world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update,
+                                                       ezse::MakeSignature<Speed>());
+    const ezse::Query& speedQuery = world.AddQuery(ezse::MakeSignature<Speed>());
+    Check(SameList(moving.GetEntities(), speedQuery.GetEntities()),
+          "World AddQuery: a query shares the query of a system added before it");
+    Check(speedQuery.GetEntities().size() == 1,
+          "World AddQuery: a shared query does not get its entities twice");
+}
+
+void TestWorldEmptySignatureQuery() {
+    ezse::World world;
+    world.RegisterComponent<Health>();
+    const ezse::Entity entity = world.CreateEntity();
+    world.AddComponent(entity, Health{10});
+    world.CreateEntity();
+
+    const ezse::Query& query = world.AddQuery(ezse::MakeSignature<>());
+    Check(query.GetEntities().empty(),
+          "World AddQuery: an empty signature gets no entities, also not one without components");
 }
 
 // A resource with constructor arguments that cannot be copied, as the PhysicsScene will be: it
@@ -884,20 +978,24 @@ int main() {
     TestEntitySetGetEntities();
     TestMakeSignature();
     TestSystemManagerAdd();
-    TestSystemManagerSignatureChanged();
-    TestSystemManagerEntityDestroyed();
+    TestQueryManagerAddFind();
+    TestQueryManagerSignatureChanged();
+    TestQueryManagerOneQuery();
+    TestQueryManagerEntityDestroyed();
+    TestQueryManagerEmptySignature();
     TestWorldComponents();
     TestWorldSystems();
     TestWorldDestroyEntity();
     TestWorldAddSystemLater();
     TestWorldUpdateOrder();
     TestWorldUpdateComponents();
-    TestEmptySignatureSystem();
     TestWorldEmptySignatureSystem();
-    TestSystemManagerPhasesEntities();
+    TestWorldPhasesAndGroupsEntities();
     TestWorldUpdatePhases();
-    TestSystemManagerGroupsEntities();
     TestWorldUpdateGroups();
+    TestWorldAddQuery();
+    TestWorldSharedQuery();
+    TestWorldEmptySignatureQuery();
     TestWorldResources();
 
     std::cout << failureCount << " check(s) failed\n";
