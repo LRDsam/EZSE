@@ -1014,9 +1014,11 @@ Stap 40 (een zombie dood schieten, fase 3 van de game) is in de game af (16 dece
 wijzigingen in EZSE. Stap 41 (zombies lopen en slaan) op branch `step-41-query`; het ontwerp staat
 in `docs/arena.md` van de game (besluit 3 daar). In EZSE alleen **41a** een query: `Query`,
 `World::AddQuery` en een `QueryManager` die alle queries bijhoudt, ook die van systems (ontwerp in
-besluiten 381 tot en met 386, gekozen tijdens het bouwen in besluit 387). 41a is geschreven (17
+besluiten 381 tot en met 386, gekozen tijdens het bouwen in besluit 387). 41a is af (17
 december 2026, door de gebruiker; de tests door Claude): EZSE bouwt los in Debug en Release, alle
-tests slagen, en de `Client` bouwt; nog niet gecommit.
+tests slagen. 41b tot en met 41d zijn in de game af (17 december 2026: lopen, slaan en de dood van
+de speler, in `docs/arena.md` van de game, besluiten 4 en 5 daar), zonder wijzigingen in EZSE. Stap
+41 is af en op 17 december 2026 in `main` gemerged (fast-forward), van branch `step-41-query`.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.
