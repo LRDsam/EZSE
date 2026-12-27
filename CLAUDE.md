@@ -1026,8 +1026,9 @@ de game (besluit 6 daar). 42a en 42b zijn in de game af, zonder wijzigingen in E
 **42c** entity-ids met een generatie (besluiten 388 tot en met 392). 42c-1 is af (27 december 2026):
 `Entity` en `EntityManager`, met tests; Debug gebouwd, alle tests slagen. 42c-2 is af (27
 december 2026): `ComponentArray::Has` en `EntitySet::Contains` vergelijken de hele `Entity`, met
-tests, ook voor een id dat tussen twee ticks wordt hergebruikt (`PhysicsSyncSystem`). Nu 42c-3: de
-logregels in de game, en daarna Release bouwen en mergen.
+tests, ook voor een id dat tussen twee ticks wordt hergebruikt (`PhysicsSyncSystem`). 42c-3 (de
+logregels) is in de game af. Stap 42 is af en op 27 december 2026 in `main` gemerged
+(fast-forward), van branch `step-42-waves`.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.
