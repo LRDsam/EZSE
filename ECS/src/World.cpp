@@ -23,8 +23,8 @@ void World::Update(SystemPhase systemPhase, float deltaTime) {
 
 void World::AddExistingEntities(Query& query) {
     for (std::uint32_t id = 1; id <= m_entities.GetCreatedCount(); ++id) {
-        const Entity entity = Entity{id};
-        if (m_entities.IsAlive(entity)) {
+        const Entity entity = m_entities.GetLivingEntity(id);
+        if (entity != Entity{}) {
             QueryManager::EntitySignatureChanged(query, entity, m_components.GetSignature(entity));
         }
     }

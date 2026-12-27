@@ -74,14 +74,55 @@ void TestDestroyEntity() {
     Check(entities.IsAlive(second), "DestroyEntity: the other entity is still alive");
 }
 
-void TestNoReuse() {
+void TestReuse() {
     ezse::EntityManager entities;
     const ezse::Entity first = entities.CreateEntity();
+    const ezse::Entity other = entities.CreateEntity();
     entities.DestroyEntity(first);
     const ezse::Entity next = entities.CreateEntity();
 
-    Check(next.id == 2, "No reuse: an entity after a destroy gets a new id");
-    Check(!entities.IsAlive(first), "No reuse: the destroyed entity stays dead");
+    Check(next.id == first.id, "Reuse: an entity after a destroy gets the free id");
+    Check(next.generation != first.generation, "Reuse: the generation differs");
+    Check(entities.IsAlive(next), "Reuse: the new entity is alive");
+    Check(!entities.IsAlive(first), "Reuse: the destroyed entity stays dead");
+    Check(entities.IsAlive(other), "Reuse: the other entity is still alive");
+    Check(entities.GetCreatedCount() == 2, "Reuse: the highest id does not grow");
+    Check(entities.CreateEntity().id == 3, "Reuse: without a free id there is a new one");
+}
+
+void TestReuseTwice() {
+    ezse::EntityManager entities;
+    const ezse::Entity first = entities.CreateEntity();
+    entities.DestroyEntity(first);
+    const ezse::Entity second = entities.CreateEntity();
+    // The assert in DestroyEntity would stop the program.
+    if (!entities.IsAlive(second)) {
+        Check(false, "Reuse twice: the second entity is alive");
+        return;
+    }
+    entities.DestroyEntity(second);
+    const ezse::Entity third = entities.CreateEntity();
+
+    Check(third.id == first.id, "Reuse twice: the id comes back again");
+    Check(entities.IsAlive(third), "Reuse twice: the third entity is alive");
+    Check(!entities.IsAlive(first) && !entities.IsAlive(second),
+          "Reuse twice: both earlier entities stay dead");
+}
+
+void TestGetLivingEntity() {
+    ezse::EntityManager entities;
+    const ezse::Entity first = entities.CreateEntity();
+    Check(entities.GetLivingEntity(first.id) == first, "GetLivingEntity: gives the entity");
+    Check(entities.GetLivingEntity(0) == ezse::Entity{}, "GetLivingEntity: nothing for id 0");
+    Check(entities.GetLivingEntity(2) == ezse::Entity{},
+          "GetLivingEntity: nothing for an id that was never handed out");
+
+    entities.DestroyEntity(first);
+    Check(entities.GetLivingEntity(first.id) == ezse::Entity{},
+          "GetLivingEntity: nothing for a destroyed entity");
+    const ezse::Entity next = entities.CreateEntity();
+    Check(entities.GetLivingEntity(next.id) == next,
+          "GetLivingEntity: the new entity after reuse");
 }
 
 void TestInvalidEntity() {
@@ -959,7 +1000,9 @@ void TestWorldResources() {
 int main() {
     TestCreateEntity();
     TestDestroyEntity();
-    TestNoReuse();
+    TestReuse();
+    TestReuseTwice();
+    TestGetLivingEntity();
     TestInvalidEntity();
     TestComponentAdd();
     TestComponentHas();

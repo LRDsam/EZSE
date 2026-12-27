@@ -561,6 +561,10 @@ Regels die de Renderer herbruikbaar houden:
 | 385 | Lege signature van een query (stap 41) | geen entities, dezelfde regel als een system (besluit 117): één regel voor beide |
 | 386 | Opdeling van stap 41a | door de gebruiker geschreven, de tests in `ECSTests` door Claude. Claude maakt de branch `step-41-query` en de nieuwe bestanden (`Query.h` en `.cpp`, `QueryManager.h` en `.cpp`) aan. Het ontwerp van stap 41 in de game staat in `docs/arena.md` (besluit 3 daar) |
 | 387 | Gekozen tijdens het bouwen van stap 41a | de signature wordt nog steeds meegegeven aan `World::AddSystem` (op verzoek van de gebruiker; afgewezen: een query meegeven aan `SystemManager::Add`): `AddSystem` maakt eerst het system met `SystemManager::Add` (zonder signature) en zet daarna `system.m_query = &GetOrAddQuery(signature)`. De private `World::GetOrAddQuery` geeft de bestaande query (`Find`) of maakt er een (`Add`) en vult alleen die met `AddExistingEntities(Query&)`, via `static QueryManager::EntitySignatureChanged(Query&, Entity, Signature)`; `World::AddQuery` geeft hem als `const Query&`. `QueryManager::Add` asserts op een signature die er al is, met `std::unique_ptr<Query>(new Query(signature))` en de referentie bewaard vóór de `push_back`. `System::GetEntities` vraagt het aan zijn query; een system dat niet via de `World` is toegevoegd, heeft er geen (alleen in de tests van de `SystemManager`). Tests: de tests van de `SystemManager` die entities bijhielden, zijn tests van de `QueryManager` of de `World` geworden; erbij `Find` en `Add`, één query bijwerken, `AddQuery` met bestaande entities, delen tussen queries en systems (dezelfde opslag van de lijst), en een lege signature (32 checks in `ECSTests`, 16 vervallen) |
+| 388 | Entity-ids hergebruiken met een generatie (stap 42c) | `Entity { std::uint32_t id; std::uint32_t generation; }`: een vrij id komt terug met een hogere generatie, zodat een bewaarde oude `Entity` (zoals `Zombie::target`) nooit een nieuwe aanwijst en `IsAlive` hem herkent. Vervangt "ids worden niet hergebruikt" uit besluit 73. Aanleiding: golven maken en verwijderen steeds zombies, en elke sparse array groeit met het hoogste id. `id` houdt zijn naam (keuze van de gebruiker), 0 blijft "geen entity". Twee velden, zoals `ShapeId`, niet samen in één getal (minder bits per deel, of alleen bitwerk). Afgewezen: ids nooit hergebruiken met een hashmap per component (tragere `GetComponent`), een wachttijd voor hergebruik (niet af te dwingen dat niemand een `Entity` langer bewaart), alleen verwijzingen opruimen bij `DestroyEntity` (één vergeten plek wijst stil naar een ander) en een handle die zichzelf bijhoudt (components blijven kale structs). **Later mogelijk, naast de generatie**: een system of melding die opruimt als een entity weggaat (samen met events, bij een tweede gebruiker of als het zoeken in het `PhysicsSyncSystem` te duur blijkt, besluit 344), en sparse arrays in pagina's (als het aantal levende entities kort hoog piekt) |
+| 389 | Regels van de generatie (stap 42c) | dezelfde als bij `ShapeId` (besluit 341): `CreateEntity` verhoogt de generatie (een nieuw id begint op 1, en loopt de teller rond, dan slaat hij 0 over), zodat `Entity{}` nooit leeft; een plek onthoudt of hij in gebruik is; de vrije ids zijn een `std::vector` als stapel (het laatst vrijgekomen id komt als eerste terug; afgewezen: een queue, want de generatie vangt een oude `Entity` al af). `ComponentArray::Has` en `EntitySet::Contains` vergelijken de hele `Entity` in de dichte lijst, niet alleen het id. Dat is nodig: `World::HasComponent` controleert `IsAlive` niet, en het `PhysicsSyncSystem` vraagt hem met oude entities; op alleen het id zou een oude vorm blijven staan als een id tussen twee updates van dat system vrijkomt en opnieuw wordt gebruikt. In de game gebeurt dat nu niet: het `DeathSystem` draait als laatste in de tick, en het `PhysicsSyncSystem` ruimt op voordat het `WaveSystem` nieuwe zombies maakt |
+| 390 | Opdeling van stap 42c | 42c-1 `Entity` en `EntityManager`, 42c-2 `ComponentArray` en `EntitySet`, 42c-3 de logregels in de game en alles bouwen en testen. Door de gebruiker geschreven, de tests in `ECSTests` door Claude. Branch `step-42-waves` |
+| 391 | Gekozen tijdens het bouwen van stap 42c-1 | `EntityManager::GetLivingEntity(id)` geeft de levende entity met dat id, of `Entity{}`: `World::AddExistingEntities` loopt alle ids af en heeft de generatie nodig. Afgewezen: een lijst van levende entities (bijhouden voor één lus) |
 | – | Shaderbron | als `std::string_view`, voorlopig als tekst in Sandbox |
 
 ## Huidige stand
@@ -778,10 +782,8 @@ bool                         IsCursorCaptured() const;
 
 Bekende beperkingen, bewust zo gelaten:
 
-- Entity-ids worden niet hergebruikt (besluit 312): elke sparse array (per component en per system)
-  groeit mee met het hoogste id dat ooit is uitgedeeld. Een server die urenlang zombies maakt en
-  opruimt, blijft zo geheugen gebruiken, en het netwerk heeft vaste ids nodig. Oplossing later:
-  ids met een generatie en een lijst met vrije plekken (fase 3 of 6 van de game).
+- De sparse arrays (per component en per query) groeien mee met het grootste aantal entities dat
+  tegelijk leefde, en krimpen niet (ids worden hergebruikt, besluit 388; pagina's later mogelijk).
 - De nummers van `ComponentType` volgen de volgorde van het eerste gebruik en kunnen per programma
   verschillen (client en server); niet over het netwerk sturen of opslaan (fase 4 van de game).
 - Alleen Windows: `EZSE_DEBUG_BREAK` (`__debugbreak`) en `GetExecutableDirectory` (`#error` op
@@ -850,11 +852,9 @@ Bekende beperkingen, bewust zo gelaten:
   event mee.
 - De `static_assert`s bij `ToKey` merken een tussengevoegde toets in een reeks op, maar niet
   een andere volgorde binnen een reeks.
-- Entity-ids worden niet hergebruikt: de `std::vector<bool>` in `EntityManager` groeit met elke
-  entity die ooit is aangemaakt (besluit 73). Na 2³² entities loopt de id over naar `0`; daar is
-  geen controle voor.
 - `DestroyEntity` op een entity die niet leeft is in Release (zonder assert) ongedefinieerd
-  gedrag.
+  gedrag: het id komt dan twee keer bij de vrije ids, en twee nieuwe entities krijgen dezelfde
+  `Entity`.
 - `m_sparse` in elke `ComponentArray` groeit tot de hoogste id die het component kreeg, ook
   voor entities zonder dat component (4 bytes per entity per soort component).
 - Een `T&` uit `ComponentArray::Get` wordt ongeldig bij een volgende `Add` (de vector kan
@@ -1019,6 +1019,12 @@ december 2026, door de gebruiker; de tests door Claude): EZSE bouwt los in Debug
 tests slagen. 41b tot en met 41d zijn in de game af (17 december 2026: lopen, slaan en de dood van
 de speler, in `docs/arena.md` van de game, besluiten 4 en 5 daar), zonder wijzigingen in EZSE. Stap
 41 is af en op 17 december 2026 in `main` gemerged (fast-forward), van branch `step-41-query`.
+
+Stap 42 (golven en spawnpunten) op branch `step-42-waves`; het ontwerp staat in `docs/arena.md` van
+de game (besluit 6 daar). 42a en 42b zijn in de game af, zonder wijzigingen in EZSE. In EZSE alleen
+**42c** entity-ids met een generatie (besluiten 388 tot en met 391). 42c-1 is af (27 december 2026):
+`Entity` en `EntityManager`, met tests; Debug gebouwd, alle tests slagen. Nu 42c-2:
+`ComponentArray::Has` en `EntitySet::Contains` vergelijken de hele `Entity`.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.
