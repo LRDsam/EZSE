@@ -2017,11 +2017,11 @@ struct WalkResult {
 
 // Walks from center, standing on the ground, with the same velocity every tick.
 WalkResult Walk(const ezse::PhysicsScene& scene, const ezse::Vec3& center,
-                const ezse::Vec3& velocity, int ticks) {
+                const ezse::Vec3& velocity, int ticks, float deltaTime = c_tick) {
     WalkResult result{.center = center};
     for (int tick = 0; tick < ticks; ++tick) {
         const ezse::CharacterMoveResult move = ezse::MoveCharacter(
-            scene, MakeBody(result.center), velocity, result.grounded, c_tick, {}, {});
+            scene, MakeBody(result.center), velocity, result.grounded, deltaTime, {}, {});
         result.center = result.center + move.movement;
         result.grounded = move.grounded;
         result.alwaysGrounded = result.alwaysGrounded && move.grounded;
@@ -2142,6 +2142,10 @@ void TestMoveCharacterStep() {
     Check(stepped.alwaysGrounded && stepped.center.x > 2.5f &&
               std::abs(stepped.center.y - (c_standingHeight + 0.2f)) < 0.01f,
           "MoveCharacter: it steps onto a block of 0.2 m");
+    const WalkResult back = Walk(low, stepped.center, {-5.0f, 0.0f, 0.0f}, 60);
+    Check(back.alwaysGrounded && back.center.x < 0.5f &&
+              std::abs(back.center.y - c_standingHeight) < 0.01f,
+          "MoveCharacter: it steps down a block of 0.2 m and stays on the ground");
 
     ezse::PhysicsScene high(4.0f);
     AddFloor(high);
@@ -2160,6 +2164,76 @@ void TestMoveCharacterStep() {
     Check(underCeiling.center.x < 1.0f &&
               std::abs(underCeiling.center.y - c_standingHeight) < 0.02f,
           "MoveCharacter: below a low ceiling, it does not step onto a block of 0.2 m");
+}
+
+// A step may not depend on how far a character moves in one tick.
+void TestMoveCharacterStepRates() {
+    const ezse::Vec3 start{0.0f, c_standingHeight, 0.0f};
+    bool allStepped = true;
+    bool allBackDown = true;
+    bool allBlocked = true;
+    bool allBlockedBySlope = true;
+    for (const int rate : {30, 60, 128}) {
+        for (const float speed : {1.0f, 3.0f, 5.0f}) {
+            const float deltaTime = 1.0f / static_cast<float>(rate);
+            // Long enough for 3 m.
+            const int ticks = static_cast<int>(3.0f / speed * static_cast<float>(rate));
+            const ezse::Vec3 velocity{speed, 0.0f, 0.0f};
+
+            for (const float height : {0.1f, 0.2f, 0.3f, 0.34f}) {
+                ezse::PhysicsScene scene(4.0f);
+                AddFloor(scene);
+                AddBlock(scene, height);
+                const WalkResult up = Walk(scene, start, velocity, ticks, deltaTime);
+                allStepped = allStepped && up.alwaysGrounded && up.center.x > 2.0f &&
+                             std::abs(up.center.y - (c_standingHeight + height)) < 0.015f;
+                const WalkResult down =
+                    Walk(scene, up.center, velocity * -1.0f, ticks, deltaTime);
+                allBackDown = allBackDown && down.alwaysGrounded && down.center.x < 0.7f &&
+                              std::abs(down.center.y - c_standingHeight) < 0.015f;
+            }
+            for (const float height : {0.4f, 0.5f, 0.6f, 1.0f}) {
+                ezse::PhysicsScene scene(4.0f);
+                AddFloor(scene);
+                AddBlock(scene, height);
+                const WalkResult end = Walk(scene, start, velocity, ticks, deltaTime);
+                allBlocked = allBlocked && end.alwaysGrounded && end.center.x < 0.71f &&
+                             std::abs(end.center.y - c_standingHeight) < 0.01f;
+            }
+            for (const float degrees : {50.0f, 60.0f, 75.0f, 85.0f}) {
+                ezse::PhysicsScene scene(4.0f);
+                AddFloor(scene);
+                AddSlope(scene, 1.0f, degrees * std::numbers::pi_v<float> / 180.0f);
+                const WalkResult end = Walk(scene, start, velocity, ticks, deltaTime);
+                allBlockedBySlope = allBlockedBySlope && end.alwaysGrounded &&
+                                    end.center.x < 1.0f &&
+                                    std::abs(end.center.y - c_standingHeight) < 0.02f;
+            }
+        }
+    }
+    Check(allStepped, "MoveCharacter: at 30, 60 and 128 ticks and 1 to 5 m/s, it steps onto "
+                      "blocks up to 0.34 m");
+    Check(allBackDown, "MoveCharacter: at those rates and speeds, it steps down them as well");
+    Check(allBlocked, "MoveCharacter: at those rates and speeds, blocks from 0.4 m stop it");
+    Check(allBlockedBySlope,
+          "MoveCharacter: at those rates and speeds, slopes from 50 degrees stop it");
+}
+
+// The edge of a block, touched with the side of the round bottom.
+void TestMoveCharacterEdge() {
+    ezse::PhysicsScene scene(4.0f);
+    AddBlock(scene, 1.0f);
+    // The center is 0.25 m outside the block; the bottom rests on the edge.
+    const float height = 1.0f + std::sqrt(0.31f * 0.31f - 0.25f * 0.25f) + 0.6f;
+    const ezse::Capsule body = MakeBody({0.75f, height, 0.0f});
+
+    const ezse::CharacterMoveResult standing =
+        ezse::MoveCharacter(scene, body, {}, true, c_tick, {}, {});
+    Check(standing.grounded && ezse::Length(standing.groundNormal - ezse::Vec3::Up) < 0.001f,
+          "MoveCharacter: on an edge it stays on the ground, with the normal of the top");
+    const ezse::CharacterMoveResult falling =
+        ezse::MoveCharacter(scene, body, {0.0f, -1.0f, 0.0f}, false, c_tick, {}, {});
+    Check(!falling.grounded, "MoveCharacter: falling past an edge, it does not land on it");
 }
 
 int main() {
@@ -2203,6 +2277,8 @@ int main() {
     TestMoveCharacterGround();
     TestMoveCharacterSlope();
     TestMoveCharacterStep();
+    TestMoveCharacterStepRates();
+    TestMoveCharacterEdge();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

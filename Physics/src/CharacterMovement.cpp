@@ -12,6 +12,11 @@ namespace {
 constexpr float c_remainderTolerance = 0.0001f;
 // How far below the capsule the ground probe looks, in skin widths.
 constexpr float c_groundProbeSkinWidths = 4.0f;
+// To see the surface behind an edge: how far past the edge a ray goes down, and how far above the
+// edge it starts, in meters. It starts higher than a slope that is only just too steep rises over
+// that distance, so it sees that slope from outside.
+constexpr float c_edgeProbeInset = 0.01f;
+constexpr float c_edgeProbeHeight = 0.02f;
 
 // vector without the part that goes into a surface with this normal (length 1, pointing out of
 // the surface): what is left runs along the surface. A part that moves away from the surface
@@ -27,6 +32,32 @@ Vec3 RemoveInto(const Vec3& vector, const Vec3& normal) {
 // Whether a surface with this normal (length 1) is flat enough to stand and walk on.
 bool IsWalkable(const Vec3& normal, float maxSlopeAngle) {
     return normal.y >= std::cos(maxSlopeAngle);
+}
+
+// The normal of the ground that a sweep down hit, or nothing if it cannot be walked on. The round
+// bottom of a capsule touches the edge of a step with a slanted normal, however flat the step is.
+// So below maxEdgeHeight (in world space) the surface just behind the edge counts instead.
+std::optional<Vec3> FindGroundNormal(const PhysicsScene& scene, const RaycastHit& hit,
+                                     float maxEdgeHeight, const CharacterMoveSettings& settings,
+                                     const QueryFilter& filter) {
+    if (IsWalkable(hit.normal, settings.maxSlopeAngle)) {
+        return hit.normal;
+    }
+    const Vec3 outward{hit.normal.x, 0.0f, hit.normal.z};
+    if (hit.point.y > maxEdgeHeight || Length(outward) == 0.0f) {
+        return std::nullopt;
+    }
+
+    const Vec3 origin = hit.point - Normalize(outward) * c_edgeProbeInset +
+                        Vec3::Up * c_edgeProbeHeight;
+    const std::optional<RaycastHit> surface = scene.Raycast(
+        Ray{.origin = origin, .direction = Vec3::Down}, 2.0f * c_edgeProbeHeight, filter);
+    // At distance 0 the ray starts inside a shape, such as a very steep slope: not an edge.
+    if (!surface || surface->distance == 0.0f ||
+        !IsWalkable(surface->normal, settings.maxSlopeAngle)) {
+        return std::nullopt;
+    }
+    return surface->normal;
 }
 
 // What SlideMove did.
@@ -111,6 +142,8 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
     const SlideResult slide =
         SlideMove(scene, capsule, velocity * deltaTime, velocity, grounded, settings, filter);
     CharacterMoveResult result{.movement = slide.movement, .velocity = slide.velocity};
+    // The height of its lowest point before the move: what it steps onto is measured from here.
+    const float bottom = CoreSupport(capsule, Vec3::Down).y - capsule.radius;
 
     // Blocked on the ground: try again over a step. Up as far as fits, the same move from there,
     // and back down onto the step.
@@ -138,8 +171,11 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
             scene.ShapeCast(capsuleUp, Vec3::Down, rise + settings.skinWidth, filter);
 
         // Keep the step only on ground it can walk on, and only if it got further: not onto a
-        // steep slope, into the air or up against a wall higher than a step.
-        if (stepHitDown && IsWalkable(stepHitDown->normal, settings.maxSlopeAngle) &&
+        // steep slope, into the air or up against a wall higher than a step. Nor onto anything
+        // higher than it went up: in a long move its round bottom can slide up over such an edge.
+        const float maxLandingHeight = bottom + rise;
+        if (stepHitDown && stepHitDown->point.y <= maxLandingHeight &&
+            FindGroundNormal(scene, *stepHitDown, maxLandingHeight, settings, filter) &&
             HorizontalLength(stepSlide.movement) > HorizontalLength(slide.movement)) {
             const float drop = std::max(stepHitDown->distance - settings.skinWidth, 0.0f);
             result.movement =
@@ -157,7 +193,21 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
     const std::optional<RaycastHit> groundHit =
         scene.ShapeCast(moved, Vec3::Down, probeLength, filter);
 
-    if (groundHit && IsWalkable(groundHit->normal, settings.maxSlopeAngle)) {
+    if (!groundHit) {
+        return result;
+    }
+
+    // In the air an edge is no ground: it slides off, rather than hang on to a ledge it just
+    // missed.
+    std::optional<Vec3> groundNormal;
+    if (grounded) {
+        groundNormal = FindGroundNormal(scene, *groundHit, bottom + settings.maxStepHeight,
+                                        settings, filter);
+    } else if (IsWalkable(groundHit->normal, settings.maxSlopeAngle)) {
+        groundNormal = groundHit->normal;
+    }
+
+    if (groundNormal) {
         if (grounded) {
             // Stay on the ground: straight down, the way the probe went, to a skin width above
             // it. Closer than that already, stay put rather than move up without a sweep.
@@ -165,7 +215,7 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
             result.movement = result.movement + Vec3::Down * drop;
         }
         result.grounded = true;
-        result.groundNormal = groundHit->normal;
+        result.groundNormal = *groundNormal;
     }
     return result;
 }

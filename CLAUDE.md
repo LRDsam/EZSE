@@ -569,6 +569,7 @@ Regels die de Renderer herbruikbaar houden:
 | 393 | Character controller uit de game (stap 43, 27 december 2026) | `MoveCharacter` met `CharacterMoveSettings` en `CharacterMoveResult` uit ZombieSurvival naar `Physics`: hij heeft alleen de `PhysicsScene`, een `Capsule` en een `QueryFilter` nodig, is te testen zonder `World`, en een client kan hem los aanroepen. De components `Velocity` en `CharacterController` en het `CharacterMovementSystem` naar `Engine`. De controller bepaalt wat fysiek kan; versnelling, wrijving en springen blijven in de game. Aanleiding: EZPeek is de tweede gebruiker. Afgewezen: alles in `Engine` |
 | 394 | Wie het `CharacterMovementSystem` toevoegt (stap 43) | de game, als laatste in `SimulationGroup::Update`, na alles wat een snelheid zet; de `Engine` registreert wel de twee components. Afgewezen: door de `Engine` in een nieuwe groep `SimulationGroup::PostUpdate` (niet te vergeten, maar een extra groep zonder aanleiding) |
 | 395 | Opdeling van stap 43 | 43a `MoveCharacter` naar `Physics` met tests in `PhysicsTests`, 43b de components en het system naar `Engine` met tests in `EngineTests`. Door Claude, de gebruiker kijkt na. Geen character in Sandbox: de tests dekken het gedrag en EZPeek gebruikt hem. Branch `step-43-character` |
+| 396 | Treden bij elke tick rate (stap 43a-2, 27 december 2026) | raakt een sweep omlaag een rand met een te schuine normal, dan bepaalt een korte raycast net voorbij de rand of het vlak erachter beloopbaar is (`FindGroundNormal`), bij het opstappen en bij de ground probe op de grond. Een landing hoger dan de capsule omhoog kon, telt niet. In de lucht blijft de oude regel: van een rand glijdt hij af. Aanleiding: bij 60 ticks en 3 m/s kwam hij niet op een trede van 0,2 m, en bij 30 ticks juist wel op 0,4 m. Gevolg: op de rand van een richel blijft hij staan tot zijn ronde onderkant los is. Afgewezen: een minimale afstand vooruit (een sprongetje bij elke trede) en niets doen |
 | – | Shaderbron | als `std::string_view`, voorlopig als tekst in Sandbox |
 
 ## Huidige stand
@@ -1032,6 +1033,11 @@ december 2026): `ComponentArray::Has` en `EntitySet::Contains` vergelijken de he
 tests, ook voor een id dat tussen twee ticks wordt hergebruikt (`PhysicsSyncSystem`). 42c-3 (de
 logregels) is in de game af. Stap 42 is af en op 27 december 2026 in `main` gemerged
 (fast-forward), van branch `step-42-waves`.
+
+Stap 43 (de character controller uit de game, besluiten 393 tot en met 396) op branch
+`step-43-character`: 43a-1 `MoveCharacter` in `Physics` en 43a-2 treden bij elke tick rate zijn af
+(27 december 2026, door Claude, met tests in `PhysicsTests`). Nu 43b: de components en het system in
+`Engine`.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.
