@@ -1,3 +1,4 @@
+#include "EZSE/Physics/CharacterMovement.h"
 #include "EZSE/Physics/Distance.h"
 #include "EZSE/Physics/PhysicsScene.h"
 #include "EZSE/Physics/Ray.h"
@@ -1978,6 +1979,189 @@ void TestSceneShapeCastAgainstLoop() {
     Check(hitCount > 50 && missCount > 50, "ShapeCast: those casts are a mix of hits and misses");
 }
 
+// A character of 1.8 m high for the tests of MoveCharacter. Standing on a floor at height 0, its
+// center is at c_standingHeight: half its height and the skin width.
+constexpr float c_standingHeight = 0.91f;
+constexpr float c_tick = 1.0f / 60.0f;
+
+ezse::Capsule MakeBody(const ezse::Vec3& center) {
+    return ezse::Capsule{.center = center, .halfHeight = 0.6f, .radius = 0.3f};
+}
+
+// A floor with its top at height 0, 40 m wide.
+void AddFloor(ezse::PhysicsScene& scene) {
+    scene.AddShape(ezse::Entity{1}, ezse::Box{.center = {0.0f, -0.5f, 0.0f},
+                                              .halfExtents = {20.0f, 0.5f, 20.0f}});
+}
+
+// A block on the floor that starts at x = 1, 10 m long.
+void AddBlock(ezse::PhysicsScene& scene, float height) {
+    scene.AddShape(ezse::Entity{2}, ezse::Box{.center = {6.0f, height * 0.5f, 0.0f},
+                                              .halfExtents = {5.0f, height * 0.5f, 5.0f}});
+}
+
+// A slope through the point (x, 0, 0) that rises along +X at angle, or falls when it is negative.
+void AddSlope(ezse::PhysicsScene& scene, float x, float angle) {
+    const ezse::Vec3 normal{-std::sin(angle), std::cos(angle), 0.0f};
+    scene.AddShape(ezse::Entity{3},
+                   ezse::Box{.center = ezse::Vec3{x, 0.0f, 0.0f} - normal * 0.5f,
+                             .halfExtents = {15.0f, 0.5f, 5.0f},
+                             .rotation = ezse::AxisAngle({0.0f, 0.0f, 1.0f}, angle)});
+}
+
+struct WalkResult {
+    ezse::Vec3 center;
+    bool grounded = true;       // after the last tick
+    bool alwaysGrounded = true; // after every tick
+};
+
+// Walks from center, standing on the ground, with the same velocity every tick.
+WalkResult Walk(const ezse::PhysicsScene& scene, const ezse::Vec3& center,
+                const ezse::Vec3& velocity, int ticks) {
+    WalkResult result{.center = center};
+    for (int tick = 0; tick < ticks; ++tick) {
+        const ezse::CharacterMoveResult move = ezse::MoveCharacter(
+            scene, MakeBody(result.center), velocity, result.grounded, c_tick, {}, {});
+        result.center = result.center + move.movement;
+        result.grounded = move.grounded;
+        result.alwaysGrounded = result.alwaysGrounded && move.grounded;
+    }
+    return result;
+}
+
+void TestMoveCharacterFree() {
+    const ezse::PhysicsScene empty(4.0f);
+    const ezse::Vec3 velocity{3.0f, -1.0f, 2.0f};
+    const ezse::CharacterMoveResult move =
+        ezse::MoveCharacter(empty, MakeBody({}), velocity, false, 0.5f, {}, {});
+    Check(NearlyEqual(move.movement, velocity * 0.5f) && NearlyEqual(move.velocity, velocity),
+          "MoveCharacter: with nothing around, the whole move and the same velocity");
+    Check(!move.grounded, "MoveCharacter: with nothing below, not on the ground");
+}
+
+void TestMoveCharacterWall() {
+    ezse::PhysicsScene scene(4.0f);
+    const ezse::Entity wall{2};
+    scene.AddShape(wall, ezse::Box{.center = {2.0f, 0.0f, 0.0f},
+                                   .halfExtents = {1.0f, 5.0f, 20.0f}});
+
+    const ezse::CharacterMoveResult straight =
+        ezse::MoveCharacter(scene, MakeBody({}), {10.0f, 0.0f, 0.0f}, false, 1.0f, {}, {});
+    Check(ezse::Length(straight.movement - ezse::Vec3{0.69f, 0.0f, 0.0f}) < 0.001f,
+          "MoveCharacter: it stops a skin width in front of a wall");
+    Check(ezse::Length(straight.velocity) < 0.001f,
+          "MoveCharacter: the velocity into a wall is gone");
+
+    const ezse::CharacterMoveResult slanted =
+        ezse::MoveCharacter(scene, MakeBody({}), {10.0f, 0.0f, 5.0f}, false, 1.0f, {}, {});
+    Check(slanted.movement.x < 0.7f && std::abs(slanted.movement.z - 5.0f) < 0.001f,
+          "MoveCharacter: it slides along a wall for the rest of the move");
+    Check(ezse::Length(slanted.velocity - ezse::Vec3{0.0f, 0.0f, 5.0f}) < 0.001f,
+          "MoveCharacter: the velocity along a wall stays");
+
+    const ezse::CharacterMoveResult ignored = ezse::MoveCharacter(
+        scene, MakeBody({}), {10.0f, 0.0f, 0.0f}, false, 1.0f, {}, {.ignoredEntity = wall});
+    Check(NearlyEqual(ignored.movement, {10.0f, 0.0f, 0.0f}),
+          "MoveCharacter: the filter skips the shapes of an entity");
+}
+
+void TestMoveCharacterStartsInside() {
+    ezse::PhysicsScene scene(4.0f);
+    scene.AddShape(ezse::Entity{2}, ezse::Box{.center = {2.0f, 0.0f, 0.0f},
+                                              .halfExtents = {1.0f, 5.0f, 20.0f}});
+    // 5 cm into the wall, walking along it.
+    ezse::Vec3 center{0.75f, 0.0f, 0.0f};
+    for (int tick = 0; tick < 10; ++tick) {
+        const ezse::CharacterMoveResult move = ezse::MoveCharacter(
+            scene, MakeBody(center), {0.0f, 0.0f, 3.0f}, false, c_tick, {}, {});
+        center = center + move.movement;
+    }
+    Check(center.x < 0.7f && center.x > 0.6f, "MoveCharacter: it is pushed out of a wall");
+    Check(center.z > 0.2f, "MoveCharacter: once out of the wall, it moves along it");
+}
+
+void TestMoveCharacterGround() {
+    ezse::PhysicsScene scene(4.0f);
+    AddFloor(scene);
+
+    const ezse::CharacterMoveResult landing = ezse::MoveCharacter(
+        scene, MakeBody({0.0f, 1.0f, 0.0f}), {0.0f, -5.0f, 0.0f}, false, 0.1f, {}, {});
+    Check(std::abs(landing.movement.y - (c_standingHeight - 1.0f)) < 0.001f && landing.grounded,
+          "MoveCharacter: falling onto a floor, it lands a skin width above it");
+    Check(ezse::Length(landing.groundNormal - ezse::Vec3::Up) < 0.001f &&
+              std::abs(landing.velocity.y) < 0.001f,
+          "MoveCharacter: landing gives the normal of the floor and ends the fall");
+
+    const ezse::CharacterMoveResult jump =
+        ezse::MoveCharacter(scene, MakeBody({0.0f, c_standingHeight, 0.0f}), {0.0f, 4.0f, 0.0f},
+                            false, c_tick, {}, {});
+    Check(std::abs(jump.movement.y - 4.0f * c_tick) < 0.001f && !jump.grounded,
+          "MoveCharacter: a jump leaves the floor in one tick");
+
+    // Off the edge of the floor at x = 20, with nothing below.
+    const WalkResult edge = Walk(scene, {19.0f, c_standingHeight, 0.0f}, {5.0f, 0.0f, 0.0f}, 60);
+    Check(!edge.grounded, "MoveCharacter: walking off an edge, it is no longer on the ground");
+}
+
+void TestMoveCharacterSlope() {
+    const float degree = std::numbers::pi_v<float> / 180.0f;
+    const ezse::Vec3 velocity{3.0f, 0.0f, 0.0f};
+
+    ezse::PhysicsScene down(4.0f);
+    AddSlope(down, 0.0f, -30.0f * degree);
+    const WalkResult descent = Walk(down, {0.0f, 1.0f, 0.0f}, velocity, 60);
+    Check(descent.alwaysGrounded, "MoveCharacter: walking down a slope, it stays on the ground");
+    Check(std::abs(descent.center.x - 3.0f) < 0.05f &&
+              std::abs(descent.center.y - (1.0f - 3.0f * std::tan(30.0f * degree))) < 0.1f,
+          "MoveCharacter: walking down a slope, it follows the slope");
+
+    ezse::PhysicsScene up(4.0f);
+    AddFloor(up);
+    AddSlope(up, 1.0f, 30.0f * degree);
+    const WalkResult climb = Walk(up, {0.0f, c_standingHeight, 0.0f}, velocity, 60);
+    Check(climb.alwaysGrounded && climb.center.y > c_standingHeight + 0.5f,
+          "MoveCharacter: it walks up a slope of 30 degrees");
+
+    ezse::PhysicsScene steep(4.0f);
+    AddFloor(steep);
+    AddSlope(steep, 1.0f, 60.0f * degree);
+    const WalkResult stopped = Walk(steep, {0.0f, c_standingHeight, 0.0f}, velocity, 60);
+    Check(stopped.alwaysGrounded && stopped.center.x < 1.0f &&
+              std::abs(stopped.center.y - c_standingHeight) < 0.02f,
+          "MoveCharacter: a slope of 60 degrees stops it like a wall");
+}
+
+void TestMoveCharacterStep() {
+    const ezse::Vec3 start{0.0f, c_standingHeight, 0.0f};
+    const ezse::Vec3 velocity{3.0f, 0.0f, 0.0f};
+
+    ezse::PhysicsScene low(4.0f);
+    AddFloor(low);
+    AddBlock(low, 0.2f);
+    const WalkResult stepped = Walk(low, start, {5.0f, 0.0f, 0.0f}, 60);
+    Check(stepped.alwaysGrounded && stepped.center.x > 2.5f &&
+              std::abs(stepped.center.y - (c_standingHeight + 0.2f)) < 0.01f,
+          "MoveCharacter: it steps onto a block of 0.2 m");
+
+    ezse::PhysicsScene high(4.0f);
+    AddFloor(high);
+    AddBlock(high, 0.5f);
+    const WalkResult blocked = Walk(high, start, velocity, 60);
+    Check(blocked.center.x < 0.71f && std::abs(blocked.center.y - c_standingHeight) < 0.01f,
+          "MoveCharacter: a block of 0.5 m is too high to step onto");
+
+    // A ceiling at 1.9 m: high enough to stand below, too low to step onto the block.
+    ezse::PhysicsScene tight(4.0f);
+    AddFloor(tight);
+    AddBlock(tight, 0.2f);
+    tight.AddShape(ezse::Entity{4}, ezse::Box{.center = {0.0f, 2.4f, 0.0f},
+                                              .halfExtents = {20.0f, 0.5f, 20.0f}});
+    const WalkResult underCeiling = Walk(tight, start, velocity, 60);
+    Check(underCeiling.center.x < 1.0f &&
+              std::abs(underCeiling.center.y - c_standingHeight) < 0.02f,
+          "MoveCharacter: below a low ceiling, it does not step onto a block of 0.2 m");
+}
+
 int main() {
     TestRaycastSphere();
     TestRaycastBox();
@@ -2013,6 +2197,12 @@ int main() {
     TestSceneAgainstLoop();
     TestSceneShapeCast();
     TestSceneShapeCastAgainstLoop();
+    TestMoveCharacterFree();
+    TestMoveCharacterWall();
+    TestMoveCharacterStartsInside();
+    TestMoveCharacterGround();
+    TestMoveCharacterSlope();
+    TestMoveCharacterStep();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

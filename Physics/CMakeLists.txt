@@ -1,10 +1,12 @@
 add_library(EZSEPhysics STATIC
+    include/EZSE/Physics/CharacterMovement.h
     include/EZSE/Physics/Distance.h
     include/EZSE/Physics/PhysicsScene.h
     include/EZSE/Physics/Ray.h
     include/EZSE/Physics/Raycast.h
     include/EZSE/Physics/Shapes.h
     include/EZSE/Physics/SpatialHash.h
+    src/CharacterMovement.cpp
     src/Distance.cpp
     src/Gjk.cpp
     src/Gjk.h
