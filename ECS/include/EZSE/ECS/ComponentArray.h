@@ -28,6 +28,7 @@ public:
     void Add(Entity entity, T component);
     // The entity must have this component (asserts).
     void Remove(Entity entity);
+    // False for an old entity whose id now belongs to another one.
     bool Has(Entity entity) const;
     // The entity must have this component (asserts). The reference is valid until the next Add or
     // Remove in this array: an Add can move all components to new memory.
@@ -46,12 +47,13 @@ void ComponentArray<T>::Add(Entity entity, T component) {
     EZSE_ASSERT(entity.id != 0, "Cannot add a component to entity 0");
     EZSE_ASSERT(!Has(entity), "Entity already has this component");
 
-    m_components.push_back(std::move(component));
-    m_entities.push_back(entity);
-
     if (m_sparse.size() < entity.id) {
         m_sparse.resize(entity.id);
     }
+    EZSE_ASSERT(m_sparse[entity.id - 1] == 0, "An old entity with this id still has a component");
+
+    m_components.push_back(std::move(component));
+    m_entities.push_back(entity);
     m_sparse[entity.id - 1] = static_cast<std::uint32_t>(m_components.size());
 }
 
@@ -78,7 +80,8 @@ template <typename T>
 bool ComponentArray<T>::Has(Entity entity) const {
     return entity.id != 0 &&
         entity.id <= m_sparse.size() &&
-        m_sparse[entity.id - 1] != 0;
+        m_sparse[entity.id - 1] != 0 &&
+        m_entities[m_sparse[entity.id - 1] - 1] == entity;
 }
 
 template <typename T>

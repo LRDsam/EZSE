@@ -565,6 +565,7 @@ Regels die de Renderer herbruikbaar houden:
 | 389 | Regels van de generatie (stap 42c) | dezelfde als bij `ShapeId` (besluit 341): `CreateEntity` verhoogt de generatie (een nieuw id begint op 1, en loopt de teller rond, dan slaat hij 0 over), zodat `Entity{}` nooit leeft; een plek onthoudt of hij in gebruik is; de vrije ids zijn een `std::vector` als stapel (het laatst vrijgekomen id komt als eerste terug; afgewezen: een queue, want de generatie vangt een oude `Entity` al af). `ComponentArray::Has` en `EntitySet::Contains` vergelijken de hele `Entity` in de dichte lijst, niet alleen het id. Dat is nodig: `World::HasComponent` controleert `IsAlive` niet, en het `PhysicsSyncSystem` vraagt hem met oude entities; op alleen het id zou een oude vorm blijven staan als een id tussen twee updates van dat system vrijkomt en opnieuw wordt gebruikt. In de game gebeurt dat nu niet: het `DeathSystem` draait als laatste in de tick, en het `PhysicsSyncSystem` ruimt op voordat het `WaveSystem` nieuwe zombies maakt |
 | 390 | Opdeling van stap 42c | 42c-1 `Entity` en `EntityManager`, 42c-2 `ComponentArray` en `EntitySet`, 42c-3 de logregels in de game en alles bouwen en testen. Door de gebruiker geschreven, de tests in `ECSTests` door Claude. Branch `step-42-waves` |
 | 391 | Gekozen tijdens het bouwen van stap 42c-1 | `EntityManager::GetLivingEntity(id)` geeft de levende entity met dat id, of `Entity{}`: `World::AddExistingEntities` loopt alle ids af en heeft de generatie nodig. Afgewezen: een lijst van levende entities (bijhouden voor één lus) |
+| 392 | Gekozen tijdens het bouwen van stap 42c-2 | `ComponentArray::Add` en `EntitySet::Insert` asserten dat er geen oude entity met hetzelfde id meer in staat: die zou anders in de dichte lijst blijven staan zonder dat hij nog te vinden is. Via de `World` kan dat niet voorkomen (`DestroyEntity` ruimt eerst alles op). De hash in het `PhysicsSyncSystem` blijft op alleen het id: `operator==` telt de generatie al mee |
 | – | Shaderbron | als `std::string_view`, voorlopig als tekst in Sandbox |
 
 ## Huidige stand
@@ -1022,9 +1023,11 @@ de speler, in `docs/arena.md` van de game, besluiten 4 en 5 daar), zonder wijzig
 
 Stap 42 (golven en spawnpunten) op branch `step-42-waves`; het ontwerp staat in `docs/arena.md` van
 de game (besluit 6 daar). 42a en 42b zijn in de game af, zonder wijzigingen in EZSE. In EZSE alleen
-**42c** entity-ids met een generatie (besluiten 388 tot en met 391). 42c-1 is af (27 december 2026):
-`Entity` en `EntityManager`, met tests; Debug gebouwd, alle tests slagen. Nu 42c-2:
-`ComponentArray::Has` en `EntitySet::Contains` vergelijken de hele `Entity`.
+**42c** entity-ids met een generatie (besluiten 388 tot en met 392). 42c-1 is af (27 december 2026):
+`Entity` en `EntityManager`, met tests; Debug gebouwd, alle tests slagen. 42c-2 is af (27
+december 2026): `ComponentArray::Has` en `EntitySet::Contains` vergelijken de hele `Entity`, met
+tests, ook voor een id dat tussen twee ticks wordt hergebruikt (`PhysicsSyncSystem`). Nu 42c-3: de
+logregels in de game, en daarna Release bouwen en mergen.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.

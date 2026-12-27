@@ -16,6 +16,7 @@ public:
     void Insert(Entity entity);
     // Does nothing if the entity is not in the set.
     void Remove(Entity entity);
+    // False for an old entity whose id now belongs to another one.
     bool Contains(Entity entity) const;
     // Valid until the next Insert or Remove.
     std::span<const Entity> GetEntities() const;

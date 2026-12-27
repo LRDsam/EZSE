@@ -354,6 +354,39 @@ void TestSignature() {
           "Signature: EntityDestroyed on an entity that never had a component is harmless");
 }
 
+// Two entities that had the same id, one after the other.
+constexpr ezse::Entity c_oldEntity{.id = 2, .generation = 1};
+constexpr ezse::Entity c_newEntity{.id = 2, .generation = 2};
+
+void TestComponentOldEntity() {
+    ezse::ComponentArray<Health> components;
+    components.Add(c_oldEntity, Health{10});
+    Check(!components.Has(c_newEntity),
+          "ComponentArray old entity: another generation has no component");
+    components.Remove(c_oldEntity);
+    components.Add(c_newEntity, Health{20});
+    Check(!components.Has(c_oldEntity) && components.Has(c_newEntity),
+          "ComponentArray old entity: after reuse only the new entity has the component");
+
+    components.EntityDestroyed(c_oldEntity);
+    Check(components.Has(c_newEntity) && components.Get(c_newEntity).value == 20,
+          "ComponentArray old entity: destroying the old entity keeps the new component");
+}
+
+void TestEntitySetOldEntity() {
+    ezse::EntitySet set;
+    set.Insert(c_oldEntity);
+    Check(!set.Contains(c_newEntity), "EntitySet old entity: another generation is not in the set");
+    set.Remove(c_oldEntity);
+    set.Insert(c_newEntity);
+    Check(!set.Contains(c_oldEntity) && set.Contains(c_newEntity),
+          "EntitySet old entity: after reuse only the new entity is in the set");
+
+    set.Remove(c_oldEntity);
+    Check(set.Contains(c_newEntity) && set.GetEntities().size() == 1,
+          "EntitySet old entity: removing the old entity keeps the new one");
+}
+
 void TestEntitySetInsert() {
     ezse::EntitySet set;
     Check(set.GetEntities().empty(), "EntitySet: a new set is empty");
@@ -655,6 +688,32 @@ void TestWorldDestroyEntity() {
     Check(!SystemHas(healthSystem, first), "World DestroyEntity: it leaves every system");
     Check(SystemHas(healthSystem, second) && world.GetComponent<Health>(second).value == 20,
           "World DestroyEntity: other entities keep their components and systems");
+}
+
+void TestWorldReuse() {
+    ezse::World world;
+    world.RegisterComponent<Health>();
+    world.RegisterComponent<Speed>();
+    const ezse::Query& early = world.AddQuery(ezse::MakeSignature<Health>());
+    const ezse::Entity old = world.CreateEntity();
+    world.AddComponent(old, Health{10});
+    world.DestroyEntity(old);
+    const ezse::Entity next = world.CreateEntity();
+
+    Check(next.id == old.id && !world.IsAlive(old), "World reuse: the new entity has the old id");
+    Check(!world.HasComponent<Health>(next),
+          "World reuse: the new entity starts without components");
+    world.AddComponent(next, Health{20});
+    Check(!world.HasComponent<Health>(old), "World reuse: the old entity has no component");
+    Check(world.GetComponent<Health>(next).value == 20,
+          "World reuse: the new entity has its own component");
+    Check(early.GetEntities().size() == 1 && early.GetEntities()[0] == next,
+          "World reuse: a query holds only the new entity");
+
+    world.AddComponent(next, Speed{});
+    const ezse::Query& late = world.AddQuery(ezse::MakeSignature<Speed>());
+    Check(late.GetEntities().size() == 1 && late.GetEntities()[0] == next,
+          "World reuse: a query added later finds the new entity with its generation");
 }
 
 void TestWorldAddSystemLater() {
@@ -1011,6 +1070,7 @@ int main() {
     TestComponentRemoveLast();
     TestComponentRemoveOwningMemory();
     TestComponentAddAfterRemove();
+    TestComponentOldEntity();
     TestComponentType();
     TestComponentEntityDestroyed();
     TestComponentManager();
@@ -1019,6 +1079,7 @@ int main() {
     TestEntitySetInsert();
     TestEntitySetRemove();
     TestEntitySetGetEntities();
+    TestEntitySetOldEntity();
     TestMakeSignature();
     TestSystemManagerAdd();
     TestQueryManagerAddFind();
@@ -1029,6 +1090,7 @@ int main() {
     TestWorldComponents();
     TestWorldSystems();
     TestWorldDestroyEntity();
+    TestWorldReuse();
     TestWorldAddSystemLater();
     TestWorldUpdateOrder();
     TestWorldUpdateComponents();

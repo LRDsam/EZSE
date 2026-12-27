@@ -1088,6 +1088,33 @@ void TestPhysicsSyncSystem() {
     Check(HitBelow(scene, -20.0f).has_value(), "PhysicsSync: the shape of its copy stays");
 }
 
+// An id that is free and used again between two ticks: the system still knows the old entity.
+void TestPhysicsSyncReuse() {
+    ezse::World world;
+    world.RegisterComponent<ezse::Transform>();
+    world.RegisterComponent<ezse::Collider>();
+    ezse::PhysicsScene& scene = world.AddResource<ezse::PhysicsScene>(4.0f);
+    world.AddSystem<ezse::PhysicsSyncSystem>(ezse::SimulationGroup::PreUpdate,
+                                             ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
+                                             scene);
+    const ezse::Collider ball{.shape = ezse::Sphere{.radius = 1.0f}};
+    const ezse::Entity old = world.CreateEntity();
+    world.AddComponent(old, ezse::Transform{});
+    world.AddComponent(old, ball);
+    world.Update(ezse::SystemPhase::Simulation, 1.0f / 30.0f);
+
+    world.DestroyEntity(old);
+    const ezse::Entity next = world.CreateEntity();
+    world.AddComponent(next, ezse::Transform{.position = {20.0f, 0.0f, 0.0f}});
+    world.AddComponent(next, ball);
+    world.Update(ezse::SystemPhase::Simulation, 1.0f / 30.0f);
+
+    Check(next.id == old.id && !HitBelow(scene, 0.0f),
+          "PhysicsSync reuse: the shape of the old entity is gone");
+    const auto hit = HitBelow(scene, 20.0f);
+    Check(hit && hit->entity == next, "PhysicsSync reuse: a hit gives the new entity");
+}
+
 // Looks for a shape at x = 0 and then moves its entity away, every tick.
 class RaycastThenMoveSystem : public ezse::System {
 public:
@@ -1502,6 +1529,7 @@ int main() {
     TestDebugDraw();
     TestWorldShape();
     TestPhysicsSyncSystem();
+    TestPhysicsSyncReuse();
     TestEnginePhysics();
 
     std::cout << failureCount << " check(s) failed\n";

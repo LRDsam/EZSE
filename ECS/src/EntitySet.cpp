@@ -10,10 +10,12 @@ void EntitySet::Insert(Entity entity) {
         return;
     }
 
-    m_entities.push_back(entity);
     if (entity.id > m_sparse.size()) {
         m_sparse.resize(entity.id);
     }
+    EZSE_ASSERT(m_sparse[entity.id - 1] == 0, "An old entity with this id is still in the set");
+
+    m_entities.push_back(entity);
     m_sparse[entity.id - 1] = static_cast<std::uint32_t>(m_entities.size());
 }
 
@@ -37,7 +39,8 @@ void EntitySet::Remove(Entity entity) {
 bool EntitySet::Contains(Entity entity) const {
     return entity.id != 0 &&
         entity.id <= m_sparse.size() &&
-        m_sparse[entity.id - 1] != 0;
+        m_sparse[entity.id - 1] != 0 &&
+        m_entities[m_sparse[entity.id - 1] - 1] == entity;
 }
 
 std::span<const Entity> EntitySet::GetEntities() const {
