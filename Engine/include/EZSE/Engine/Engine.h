@@ -39,12 +39,14 @@ struct EngineDesc {
 class Engine {
 public:
     // Registers the built-in components (Transform, MeshRenderer, Camera, Light, PreviousTransform,
-    // WorldMatrix, Collider) in its World, adds a PhysicsScene to it as a resource, and adds its
-    // own systems, each in its group: the transform history, the physics, the WorldMatrix, and the
-    // camera, lights and drawing in PresentationGroup::Render. The game registers and adds only
-    // its own components and systems. Headless, the Engine adds only the transform history and
-    // the physics: the WorldMatrix and drawing belong to the presentation. Returns nullptr if
-    // something in desc is wrong or fails to start.
+    // WorldMatrix, Collider, Velocity, CharacterController) in its World, adds a PhysicsScene to it
+    // as a resource, and adds its own systems, each in its group: the transform history, the
+    // physics, the WorldMatrix, and the camera, lights and drawing in PresentationGroup::Render.
+    // The game registers and adds only its own components and systems, and the
+    // CharacterMovementSystem if it has characters: that one runs after the systems of the game.
+    // Headless, the Engine adds only the transform history and the physics: the WorldMatrix and
+    // drawing belong to the presentation. Returns nullptr if something in desc is wrong or fails
+    // to start.
     static std::unique_ptr<Engine> Create(const EngineDesc& desc);
 
     ~Engine();

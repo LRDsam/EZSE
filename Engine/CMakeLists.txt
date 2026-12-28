@@ -37,11 +37,13 @@ add_library(EZSEEngine STATIC
     assets/shaders/uv.frag
     assets/shaders/uv.vert
     include/EZSE/Engine/Components/Camera.h
+    include/EZSE/Engine/Components/CharacterController.h
     include/EZSE/Engine/Components/Collider.h
     include/EZSE/Engine/Components/Light.h
     include/EZSE/Engine/Components/MeshRenderer.h
     include/EZSE/Engine/Components/PreviousTransform.h
     include/EZSE/Engine/Components/Transform.h
+    include/EZSE/Engine/Components/Velocity.h
     include/EZSE/Engine/Components/WorldMatrix.h
     include/EZSE/Engine/Debug/ComponentEditors.h
     include/EZSE/Engine/Debug/DebugDraw.h
@@ -58,6 +60,7 @@ add_library(EZSEEngine STATIC
     include/EZSE/Engine/Resources/SceneData.h
     include/EZSE/Engine/SimulationTime.h
     include/EZSE/Engine/Systems/CameraSystem.h
+    include/EZSE/Engine/Systems/CharacterMovementSystem.h
     include/EZSE/Engine/Systems/DebugDrawSystem.h
     include/EZSE/Engine/Systems/LightSystem.h
     include/EZSE/Engine/Systems/PhysicsSyncSystem.h
@@ -80,6 +83,7 @@ add_library(EZSEEngine STATIC
     src/Resources/MeshData.cpp
     src/Resources/Obj.cpp
     src/Systems/CameraSystem.cpp
+    src/Systems/CharacterMovementSystem.cpp
     src/Systems/DebugDrawSystem.cpp
     src/Systems/LightSystem.cpp
     src/Systems/PhysicsSyncSystem.cpp

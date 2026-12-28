@@ -1,9 +1,11 @@
 #include "EZSE/Engine/Components/Camera.h"
+#include "EZSE/Engine/Components/CharacterController.h"
 #include "EZSE/Engine/Components/Collider.h"
 #include "EZSE/Engine/Components/Light.h"
 #include "EZSE/Engine/Components/MeshRenderer.h"
 #include "EZSE/Engine/Components/PreviousTransform.h"
 #include "EZSE/Engine/Components/Transform.h"
+#include "EZSE/Engine/Components/Velocity.h"
 #include "EZSE/Engine/Components/WorldMatrix.h"
 #include "EZSE/Engine/Debug/DebugDraw.h"
 #include "EZSE/Engine/Engine.h"
@@ -14,6 +16,7 @@
 #include "EZSE/Engine/Resources/Obj.h"
 #include "EZSE/Engine/Resources/ResourceCache.h"
 #include "EZSE/Engine/SimulationTime.h"
+#include "EZSE/Engine/Systems/CharacterMovementSystem.h"
 #include "EZSE/Engine/Systems/PhysicsSyncSystem.h"
 #include "EZSE/Engine/Systems/TransformHistorySystem.h"
 #include "EZSE/Engine/Systems/WorldMatrixSystem.h"
@@ -1505,6 +1508,130 @@ void TestDebugDraw() {
     }
 }
 
+// A headless Engine at 60 ticks with one character of 1.8 m high, for the tests of the
+// CharacterMovementSystem. Standing on a floor at height 0, its center is at 0.91 m.
+struct CharacterTest {
+    std::unique_ptr<ezse::Engine> engine;
+    ezse::Entity character;
+
+    explicit CharacterTest(const ezse::Vec3& position)
+        : engine(ezse::Engine::Create({.window = std::nullopt, .ticksPerSecond = 60})) {
+        ezse::World& world = engine->GetWorld();
+        world.AddSystem<ezse::CharacterMovementSystem>(
+            ezse::SimulationGroup::Update,
+            ezse::MakeSignature<ezse::Transform, ezse::Collider, ezse::Velocity,
+                                ezse::CharacterController>(),
+            world.GetResource<ezse::PhysicsScene>());
+        character = world.CreateEntity();
+        world.AddComponent(character, ezse::Transform{.position = position});
+        world.AddComponent(character,
+                           ezse::Collider{ezse::Capsule{.halfHeight = 0.6f, .radius = 0.3f}});
+        world.AddComponent(character, ezse::Velocity{});
+        world.AddComponent(character, ezse::CharacterController{});
+    }
+
+    void AddBox(const ezse::Vec3& center, const ezse::Vec3& halfExtents,
+                const ezse::Quat& rotation = {}) {
+        ezse::World& world = engine->GetWorld();
+        const ezse::Entity box = world.CreateEntity();
+        world.AddComponent(box, ezse::Transform{.position = center, .rotation = rotation});
+        world.AddComponent(box, ezse::Collider{ezse::Box{.halfExtents = halfExtents}});
+    }
+
+    void Step(int ticks) {
+        for (int tick = 0; tick < ticks; ++tick) {
+            engine->Step();
+        }
+    }
+
+    ezse::Vec3 Position() {
+        return engine->GetWorld().GetComponent<ezse::Transform>(character).position;
+    }
+    ezse::Vec3& Velocity() {
+        return engine->GetWorld().GetComponent<ezse::Velocity>(character).linear;
+    }
+    ezse::CharacterController& Controller() {
+        return engine->GetWorld().GetComponent<ezse::CharacterController>(character);
+    }
+};
+
+void TestCharacterFall() {
+    CharacterTest test({0.0f, 100.0f, 0.0f});
+    test.Step(1);
+    const float gravityPerTick = 9.81f / 60.0f;
+    Check(std::abs(test.Velocity().y + gravityPerTick) < 0.001f &&
+              std::abs(test.Position().y - (100.0f - gravityPerTick / 60.0f)) < 0.001f,
+          "CharacterMovement: in the air, gravity speeds it up and moves it down");
+    test.Step(400);
+    Check(test.Velocity().y == -50.0f && !test.Controller().grounded,
+          "CharacterMovement: it falls no faster than maxFallSpeed");
+
+    CharacterTest landing({0.0f, 3.0f, 0.0f});
+    landing.AddBox({0.0f, -0.5f, 0.0f}, {20.0f, 0.5f, 20.0f});
+    landing.Step(120);
+    Check(landing.Controller().grounded && std::abs(landing.Position().y - 0.91f) < 0.005f,
+          "CharacterMovement: it lands on the floor and is on the ground");
+    Check(landing.Velocity().y == 0.0f,
+          "CharacterMovement: on the ground, its velocity has no vertical part");
+}
+
+void TestCharacterWalk() {
+    CharacterTest test({0.0f, 0.91f, 0.0f});
+    test.AddBox({0.0f, -0.5f, 0.0f}, {20.0f, 0.5f, 20.0f});
+    test.AddBox({5.0f, 1.0f, 0.0f}, {1.0f, 1.0f, 20.0f});
+    test.Step(1);
+    test.Velocity() = {3.0f, 0.0f, 1.0f};
+    test.Step(60);
+    Check(std::abs(test.Position().x - 3.0f) < 0.01f && std::abs(test.Position().z - 1.0f) < 0.01f,
+          "CharacterMovement: it walks at its velocity, and its own Collider is not in the way");
+    test.Step(60);
+    Check(test.Position().x < 3.7f && std::abs(test.Position().z - 2.0f) < 0.01f &&
+              std::abs(test.Velocity().x) < 0.001f && std::abs(test.Velocity().z - 1.0f) < 0.001f,
+          "CharacterMovement: a wall takes the velocity into it, and leaves the rest");
+}
+
+void TestCharacterSlope() {
+    // A slope of 30 degrees through the origin, rising along +X.
+    const float angle = std::numbers::pi_v<float> / 6.0f;
+    const ezse::Vec3 normal{-std::sin(angle), std::cos(angle), 0.0f};
+    CharacterTest test({0.0f, 1.0f, 0.0f});
+    test.AddBox(normal * -0.5f, {20.0f, 0.5f, 20.0f},
+                ezse::AxisAngle({0.0f, 0.0f, 1.0f}, angle));
+    test.Step(30);
+    const float startHeight = test.Position().y;
+    test.Velocity() = {3.0f, 0.0f, 0.0f};
+    test.Step(1);
+    Check(test.Controller().grounded && test.Position().y > startHeight &&
+              test.Velocity().y == 0.0f,
+          "CharacterMovement: walking up a slope adds no vertical velocity");
+    Check(ezse::Length(test.Controller().groundNormal - normal) < 0.001f,
+          "CharacterMovement: the controller keeps the normal of the slope");
+}
+
+void TestCharacterJump() {
+    CharacterTest test({0.0f, 0.91f, 0.0f});
+    test.AddBox({0.0f, -0.5f, 0.0f}, {20.0f, 0.5f, 20.0f});
+    test.Step(1);
+    Check(test.Controller().grounded, "CharacterMovement: placed on the floor, it is on the ground");
+
+    test.Velocity().y = 4.0f;
+    test.Controller().grounded = false;
+    test.Step(1);
+    Check(!test.Controller().grounded && test.Position().y > 0.95f,
+          "CharacterMovement: a jump leaves the ground");
+
+    float highest = 0.0f;
+    for (int tick = 0; tick < 60; ++tick) {
+        test.Step(1);
+        highest = std::max(highest, test.Position().y);
+    }
+    // Speed squared over twice the gravity: 0.815 m above the start.
+    Check(std::abs(highest - (0.91f + 0.815f)) < 0.05f,
+          "CharacterMovement: a jump reaches the height that belongs to its speed");
+    Check(test.Controller().grounded && std::abs(test.Position().y - 0.91f) < 0.005f,
+          "CharacterMovement: after a jump it lands again");
+}
+
 int main() {
     TestModelMatrix();
     TestCameraView();
@@ -1531,6 +1658,10 @@ int main() {
     TestPhysicsSyncSystem();
     TestPhysicsSyncReuse();
     TestEnginePhysics();
+    TestCharacterFall();
+    TestCharacterWalk();
+    TestCharacterSlope();
+    TestCharacterJump();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

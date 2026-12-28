@@ -1,11 +1,13 @@
 #include "EZSE/Engine/Engine.h"
 
 #include "EZSE/Engine/Components/Camera.h"
+#include "EZSE/Engine/Components/CharacterController.h"
 #include "EZSE/Engine/Components/Collider.h"
 #include "EZSE/Engine/Components/Light.h"
 #include "EZSE/Engine/Components/MeshRenderer.h"
 #include "EZSE/Engine/Components/PreviousTransform.h"
 #include "EZSE/Engine/Components/Transform.h"
+#include "EZSE/Engine/Components/Velocity.h"
 #include "EZSE/Engine/Components/WorldMatrix.h"
 #include "EZSE/Engine/Systems/CameraSystem.h"
 #include "EZSE/Engine/Systems/DebugDrawSystem.h"
@@ -140,6 +142,8 @@ Engine::Engine(std::unique_ptr<Window> window, std::unique_ptr<Renderer> rendere
     m_world.RegisterComponent<PreviousTransform>();
     m_world.RegisterComponent<WorldMatrix>();
     m_world.RegisterComponent<Collider>();
+    m_world.RegisterComponent<Velocity>();
+    m_world.RegisterComponent<CharacterController>();
     // The engine adds its own systems; the group sets their place, not the order of adding.
     // PreUpdate keeps the previous Transform before the game changes it in this tick.
     m_world.AddSystem<TransformHistorySystem>(SimulationGroup::PreUpdate,
