@@ -51,6 +51,7 @@ add_library(EZSEEngine STATIC
     include/EZSE/Engine/Debug/DebugWidgets.h
     include/EZSE/Engine/Engine.h
     include/EZSE/Engine/InputState.h
+    include/EZSE/Engine/Level.h
     include/EZSE/Engine/Resources/Gltf.h
     include/EZSE/Engine/Resources/GPUResourceManager.h
     include/EZSE/Engine/Resources/Image.h
@@ -78,6 +79,7 @@ add_library(EZSEEngine STATIC
     src/Debug/DebugWidgets.cpp
     src/Engine.cpp
     src/InputState.cpp
+    src/Level.cpp
     src/Resources/Gltf.cpp
     src/Resources/GPUResourceManager.cpp
     src/Resources/Image.cpp

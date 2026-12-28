@@ -571,6 +571,9 @@ Regels die de Renderer herbruikbaar houden:
 | 395 | Opdeling van stap 43 | 43a `MoveCharacter` naar `Physics` met tests in `PhysicsTests`, 43b de components en het system naar `Engine` met tests in `EngineTests`. Door Claude, de gebruiker kijkt na. Geen character in Sandbox: de tests dekken het gedrag en EZPeek gebruikt hem. Branch `step-43-character` |
 | 396 | Treden bij elke tick rate (stap 43a-2, 27 december 2026) | raakt een sweep omlaag een rand met een te schuine normal, dan bepaalt een korte raycast net voorbij de rand of het vlak erachter beloopbaar is (`FindGroundNormal`), bij het opstappen en bij de ground probe op de grond. Een landing hoger dan de capsule omhoog kon, telt niet. In de lucht blijft de oude regel: van een rand glijdt hij af. Aanleiding: bij 60 ticks en 3 m/s kwam hij niet op een trede van 0,2 m, en bij 30 ticks juist wel op 0,4 m. Gevolg: op de rand van een richel blijft hij staan tot zijn ronde onderkant los is. Afgewezen: een minimale afstand vooruit (een sprongetje bij elke trede) en niets doen |
 | 397 | Colliders tekenen in de engine (stap 44, 28 december 2026) | het `ColliderDrawSystem` stond dubbel, in ZombieSurvival en in Sandbox; nu in `Engine/Systems/`, met `SetEnabled` en `IsEnabled` uit de versie van de game. Kleur en marge blijven vast (groen, 2 cm). De `Engine` voegt het toe als er een venster is, in `SimulationGroup::PreUpdate` na het `PhysicsSyncSystem`, standaard uit; een spel zet het aan met `GetColliderDraw().SetEnabled(true)`. Zo heeft elke game het zonder een system in de goede groep te hoeven zetten. Headless is het er niet en geeft `GetColliderDraw` een assert, zoals `GetDebugUI`. Afgewezen: de game voegt het zelf toe |
+| 398 | Een level laden in de engine (stap 45, 28 december 2026) | `LoadLevel(engine, path)` uit ZombieSurvival naar `Engine/Level.h`: een entity per submesh en `UBX_`-nodes als box-`Collider`s, zoals daar. Ook headless: dezelfde entities zonder `MeshRenderer`, want een server heeft dezelfde botsingen nodig, en zo kunnen de tests een heel level laden. Een tweede collider op hetzelfde object wordt met een warning overgeslagen. Bewust klein gehouden: later komt een level waarschijnlijk uit een eigen world editor, met een eigen bestand. De game kent alleen een pad en het resultaat, niet het formaat. Afgewezen: headless pas bij het netwerk |
+| 399 | Markeringen in een level (stap 45) | de game geeft de prefixes mee (`SPAWN_`) en krijgt per node de naam en een `Transform` terug: het midden van de onderkant, met de draaiing van de node. De game maakt er zelf entities van. Afgewezen: een vaste prefix `MARKER_` (objecten hernoemen in Blender) en een callback per node (geen aanleiding) |
+| 400 | Opdeling van stap 45 | 45a objecten en colliders, 45b de markeringen; door Claude, met tests in `EngineTests`. Geen level in Sandbox: het tekenen wordt gecontroleerd zodra EZPeek een level laadt. Branch `step-45-level` |
 | – | Shaderbron | als `std::string_view`, voorlopig als tekst in Sandbox |
 
 ## Huidige stand
@@ -1044,6 +1047,10 @@ geschreven. Stap 43 is af en op 28 december 2026 in `main` gemerged (fast-forwar
 Stap 44 (het `ColliderDrawSystem` naar `Engine`, besluit 397) is af en op 28 december 2026 in `main`
 gemerged (fast-forward), van branch `step-44-collider-draw`. Door Claude, met tests in `EngineTests`; de
 gebruiker heeft de lijnen in Sandbox gezien.
+
+Stap 45 (een level laden, besluiten 398 tot en met 400) op branch `step-45-level`: 45a `LoadLevel` met
+objecten en colliders, ook headless, is af (28 december 2026, door Claude, met tests in `EngineTests`).
+Nu 45b: de markeringen.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.

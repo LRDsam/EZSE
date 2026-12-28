@@ -10,6 +10,7 @@
 #include "EZSE/Engine/Debug/DebugDraw.h"
 #include "EZSE/Engine/Engine.h"
 #include "EZSE/Engine/InputState.h"
+#include "EZSE/Engine/Level.h"
 #include "EZSE/Engine/Resources/Gltf.h"
 #include "EZSE/Engine/Resources/Image.h"
 #include "EZSE/Engine/Resources/MeshData.h"
@@ -1692,6 +1693,98 @@ void TestColliderDrawSystem() {
           "ColliderDraw: a capsule is drawn, a little larger");
 }
 
+// The box of the entity in the world. It must have a Collider with a Box.
+ezse::Box WorldBox(ezse::World& world, ezse::Entity entity) {
+    return std::get<ezse::Box>(ezse::WorldShape(world.GetComponent<ezse::Collider>(entity),
+                                                world.GetComponent<ezse::Transform>(entity)));
+}
+
+// Whether box is the triangle of MakeGltf placed by transform: its bounds run from (0, 0, 0) to
+// (1, 1, 0).
+bool IsTriangleBox(const ezse::Box& box, const ezse::Transform& transform) {
+    const ezse::Box expected = std::get<ezse::Box>(ezse::WorldShape(
+        ezse::Collider{ezse::Box{.center = {0.5f, 0.5f, 0.0f}, .halfExtents = {0.5f, 0.5f, 0.0f}}},
+        transform));
+    // Turned the same way: the axes of both boxes point the same way.
+    return ezse::Length(box.center - expected.center) < 0.001f &&
+           ezse::Length(box.halfExtents - expected.halfExtents) < 0.001f &&
+           ezse::Length(ezse::Rotate(box.rotation, ezse::Vec3::Right) -
+                        ezse::Rotate(expected.rotation, ezse::Vec3::Right)) < 0.001f &&
+           ezse::Length(ezse::Rotate(box.rotation, ezse::Vec3::Up) -
+                        ezse::Rotate(expected.rotation, ezse::Vec3::Up)) < 0.001f;
+}
+
+void TestLoadLevel() {
+    const std::filesystem::path directory =
+        std::filesystem::temp_directory_path() / "ezse-engine-tests-level";
+    std::error_code error;
+    std::filesystem::remove_all(directory, error);
+    std::filesystem::create_directories(directory, error);
+    // The collider of Turned comes first in the file, and Turned is moved, turned 90 degrees
+    // around Y and scaled. Mesh 1 has two submeshes.
+    WriteTextFile(directory / "level.gltf", MakeGltf(R"(,
+        "meshes": [
+            {"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}}]},
+            {"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}},
+                            {"attributes": {"POSITION": 0, "NORMAL": 1}}]}],
+        "nodes": [
+            {"name": "UBX_Turned", "mesh": 0, "translation": [4, 1, -2], "scale": [3, 2, 1]},
+            {"name": "Turned", "mesh": 0, "translation": [5, 0, 0],
+             "rotation": [0, 0.7071068, 0, 0.7071068], "scale": [2, 2, 2]},
+            {"name": "Parts", "mesh": 1, "translation": [0, 7, 0]},
+            {"name": "UBX_Parts", "mesh": 0, "translation": [0, 7, 0]},
+            {"name": "UBX_Alone", "mesh": 0, "translation": [-8, 0, 1],
+             "rotation": [0, 0.7071068, 0, 0.7071068]}
+        ])"));
+
+    std::unique_ptr<ezse::Engine> engine = ezse::Engine::Create({.window = std::nullopt});
+    if (!engine) {
+        Check(false, "LoadLevel: a headless Engine is created");
+        return;
+    }
+    engine->GetFileSystem().MountDirectory(directory, "test");
+    ezse::World& world = engine->GetWorld();
+    const ezse::Query& placed = world.AddQuery(ezse::MakeSignature<ezse::Transform>());
+    const ezse::Query& solid =
+        world.AddQuery(ezse::MakeSignature<ezse::Transform, ezse::Collider>());
+    const ezse::Query& drawn = world.AddQuery(ezse::MakeSignature<ezse::MeshRenderer>());
+
+    std::cout << "(the next check logs an error on purpose)\n";
+    Check(!ezse::LoadLevel(*engine, "test/missing.gltf") && placed.GetEntities().empty(),
+          "LoadLevel: a file that is not there gives false and no entities");
+
+    Check(ezse::LoadLevel(*engine, "test/level.gltf"), "LoadLevel: a level loads without a window");
+    Check(placed.GetEntities().size() == 4,
+          "LoadLevel: an entity per submesh, and one for a collider without an object");
+    Check(solid.GetEntities().size() == 3, "LoadLevel: each UBX_ node becomes one Collider");
+    Check(drawn.GetEntities().empty(), "LoadLevel: headless, nothing gets a MeshRenderer");
+
+    // Each Collider by the position of its entity.
+    bool foundTurned = false;
+    bool foundParts = false;
+    bool foundAlone = false;
+    const ezse::Quat turned = ezse::AxisAngle(ezse::Vec3::Up, std::numbers::pi_v<float> / 2.0f);
+    for (const ezse::Entity entity : solid.GetEntities()) {
+        const ezse::Vec3 position = world.GetComponent<ezse::Transform>(entity).position;
+        const ezse::Box box = WorldBox(world, entity);
+        if (NearlyEqual(position, {5.0f, 0.0f, 0.0f})) {
+            foundTurned = IsTriangleBox(
+                box, {.position = {4.0f, 1.0f, -2.0f}, .scale = {3.0f, 2.0f, 1.0f}});
+        } else if (NearlyEqual(position, {0.0f, 7.0f, 0.0f})) {
+            foundParts = IsTriangleBox(box, {.position = {0.0f, 7.0f, 0.0f}});
+        } else if (NearlyEqual(position, {-8.0f, 0.0f, 1.0f})) {
+            foundAlone = IsTriangleBox(
+                box, {.position = {-8.0f, 0.0f, 1.0f}, .rotation = turned});
+        }
+    }
+    Check(foundTurned, "LoadLevel: the collider of a turned and scaled object lies where the file "
+                       "puts it, on the entity of the object");
+    Check(foundParts, "LoadLevel: an object with two submeshes gets one collider");
+    Check(foundAlone, "LoadLevel: a collider without an object is placed like its node");
+
+    std::filesystem::remove_all(directory, error);
+}
+
 int main() {
     TestModelMatrix();
     TestCameraView();
@@ -1723,6 +1816,7 @@ int main() {
     TestCharacterSlope();
     TestCharacterJump();
     TestColliderDrawSystem();
+    TestLoadLevel();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;
