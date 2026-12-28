@@ -574,6 +574,8 @@ Regels die de Renderer herbruikbaar houden:
 | 398 | Een level laden in de engine (stap 45, 28 december 2026) | `LoadLevel(engine, path)` uit ZombieSurvival naar `Engine/Level.h`: een entity per submesh en `UBX_`-nodes als box-`Collider`s, zoals daar. Ook headless: dezelfde entities zonder `MeshRenderer`, want een server heeft dezelfde botsingen nodig, en zo kunnen de tests een heel level laden. Een tweede collider op hetzelfde object wordt met een warning overgeslagen. Bewust klein gehouden: later komt een level waarschijnlijk uit een eigen world editor, met een eigen bestand. De game kent alleen een pad en het resultaat, niet het formaat. Afgewezen: headless pas bij het netwerk |
 | 399 | Markeringen in een level (stap 45) | de game geeft de prefixes mee (`SPAWN_`) en krijgt per node de naam en een `Transform` terug: het midden van de onderkant, met de draaiing van de node. De game maakt er zelf entities van. Afgewezen: een vaste prefix `MARKER_` (objecten hernoemen in Blender) en een callback per node (geen aanleiding) |
 | 400 | Opdeling van stap 45 | 45a objecten en colliders, 45b de markeringen; door Claude, met tests in `EngineTests`. Geen level in Sandbox: het tekenen wordt gecontroleerd zodra EZPeek een level laadt. Branch `step-45-level` |
+| 401 | Een helling neemt geen snelheid weg (stap 46, 28 december 2026) | op de grond stuurt een helling waar het character op kan lopen alleen de beweging van die tick; de snelheid in `CharacterMoveResult` blijft heel. Aanleiding: EZPeek bouwt met wrijving en versnelling voort op de snelheid van de vorige tick, en hield op 30 graden 0,9 van de 5,5 m/s over. Wie de snelheid elke tick opnieuw zet, zoals ZombieSurvival, merkt niets. Muren, te steile hellingen en alles in de lucht nemen nog wel snelheid weg. Omhoog gaat een character nog steeds iets langzamer. Afgewezen: in de game harder duwen op een helling (verbergt de fout, en elk ander spel houdt hem) |
+| 402 | Een sprong op een helling (stap 46) | in de lucht telt grond waar het character vandaan beweegt niet als landing. Aanleiding: wie in EZPeek rennend een helling van 27 graden op sprong, stond in dezelfde tick weer op de grond, want die was nog binnen bereik van de ground probe |
 | – | Shaderbron | als `std::string_view`, voorlopig als tekst in Sandbox |
 
 ## Huidige stand
@@ -1052,6 +1054,9 @@ Stap 45 (een level laden, besluiten 398 tot en met 400) op branch `step-45-level
 objecten en colliders, ook headless, en 45b de markeringen (28 december 2026, door Claude, met tests in
 `EngineTests`). Stap 45 is af en op 28 december 2026 in `main` gemerged (fast-forward). De gebruiker
 heeft `arena_2` in EZPeek in beeld gezien.
+
+Stap 46 (lopen en springen op een helling, besluiten 401 en 402) op branch `step-46-slope-speed`: door
+Claude, met tests in `PhysicsTests` (28 december 2026).
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.

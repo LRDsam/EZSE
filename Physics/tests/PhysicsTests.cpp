@@ -2122,6 +2122,25 @@ void TestMoveCharacterSlope() {
     Check(climb.alwaysGrounded && climb.center.y > c_standingHeight + 0.5f,
           "MoveCharacter: it walks up a slope of 30 degrees");
 
+    // Every tick goes on with the velocity that the last one left, as a game with friction does.
+    ezse::Vec3 center{0.0f, c_standingHeight, 0.0f};
+    ezse::Vec3 kept = velocity;
+    bool grounded = true;
+    for (int tick = 0; tick < 60; ++tick) {
+        const ezse::CharacterMoveResult move =
+            ezse::MoveCharacter(up, MakeBody(center), kept, grounded, c_tick, {}, {});
+        center = center + move.movement;
+        kept = move.velocity;
+        grounded = move.grounded;
+    }
+    Check(grounded && NearlyEqual(kept, velocity),
+          "MoveCharacter: walking up a slope takes nothing from the velocity");
+
+    // Only a little faster upwards than the slope rises, so after a tick the ground is still near.
+    const ezse::CharacterMoveResult jump =
+        ezse::MoveCharacter(up, MakeBody(center), {3.0f, 2.5f, 0.0f}, false, c_tick, {}, {});
+    Check(!jump.grounded, "MoveCharacter: a jump while walking up a slope leaves the ground");
+
     ezse::PhysicsScene steep(4.0f);
     AddFloor(steep);
     AddSlope(steep, 1.0f, 60.0f * degree);

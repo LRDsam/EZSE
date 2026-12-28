@@ -26,7 +26,9 @@ struct CharacterMoveSettings {
 
 struct CharacterMoveResult {
     Vec3 movement; // how far the capsule actually moved
-    Vec3 velocity; // the velocity without the parts that went into what it hit
+    // The velocity without the parts that went into what it hit. On the ground a slope it can walk
+    // on takes nothing away.
+    Vec3 velocity;
     bool grounded = false;                    // after the move
     Vec3 groundNormal = Vec3::Up; // of what it stands on; only valid when grounded
 };

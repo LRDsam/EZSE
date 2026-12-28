@@ -12,6 +12,9 @@ namespace {
 constexpr float c_remainderTolerance = 0.0001f;
 // How far below the capsule the ground probe looks, in skin widths.
 constexpr float c_groundProbeSkinWidths = 4.0f;
+// In the air, a character that moves away from the ground faster than this, in meters per second,
+// does not land on it. Not 0: after sliding along the ground a rounding error may be left.
+constexpr float c_leavingTolerance = 0.001f;
 // To see the surface behind an edge: how far past the edge a ray goes down, and how far above the
 // edge it starts, in meters. It starts higher than a slope that is only just too steep rises over
 // that distance, so it sees that slope from outside.
@@ -68,8 +71,8 @@ struct SlideResult {
 };
 
 // Sweeps capsule by displacement through scene and slides along what it hits, up to
-// maxIterations sweeps. velocity loses the same parts as the displacement. grounded makes a slope
-// too steep to walk on a wall.
+// maxIterations sweeps. velocity loses the same parts as the displacement, except on the ground to
+// a slope it can walk on. grounded makes a slope too steep to walk on a wall.
 SlideResult SlideMove(const PhysicsScene& scene, const Capsule& capsule,
                       const Vec3& displacement, const Vec3& velocity, bool grounded,
                       const CharacterMoveSettings& settings, const QueryFilter& filter) {
@@ -123,7 +126,11 @@ SlideResult SlideMove(const PhysicsScene& scene, const Capsule& capsule,
 
         // Slide: the rest of the move and the velocity lose what goes into the surface.
         remaining = RemoveInto(remaining, slideNormal);
-        result.velocity = RemoveInto(result.velocity, slideNormal);
+        // Walking up a slope only steers the move. If the velocity lost a part as well, a character
+        // that builds on its velocity would lose more of it every tick and hardly get up the slope.
+        if (!grounded || !IsWalkable(hit->normal, settings.maxSlopeAngle)) {
+            result.velocity = RemoveInto(result.velocity, slideNormal);
+        }
     }
     return result;
 }
@@ -198,12 +205,14 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
     }
 
     // In the air an edge is no ground: it slides off, rather than hang on to a ledge it just
-    // missed.
+    // missed. Nor does it land on ground it moves away from: just after a jump up a slope, the
+    // ground is still within reach of the probe.
     std::optional<Vec3> groundNormal;
     if (grounded) {
         groundNormal = FindGroundNormal(scene, *groundHit, bottom + settings.maxStepHeight,
                                         settings, filter);
-    } else if (IsWalkable(groundHit->normal, settings.maxSlopeAngle)) {
+    } else if (IsWalkable(groundHit->normal, settings.maxSlopeAngle) &&
+               Dot(result.velocity, groundHit->normal) <= c_leavingTolerance) {
         groundNormal = groundHit->normal;
     }
 
