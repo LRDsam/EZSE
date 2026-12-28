@@ -11,6 +11,7 @@
 #include "EZSE/Engine/Debug/DebugWidgets.h"
 #include "EZSE/Engine/Debug/ComponentEditors.h"
 #include "EZSE/Engine/InputState.h"
+#include "EZSE/Engine/Systems/ColliderDrawSystem.h"
 
 #include "EZSE/ECS/SystemPhase.h"
 
@@ -240,48 +241,6 @@ void DebugShapesSystem::Update(ezse::World& world, float) {
     // A small sphere in the color of the light marks where the lamp is.
     const ezse::Vec3& lampPosition = world.GetComponent<ezse::Transform>(m_lamp).position;
     m_debugDraw.DrawSphere(lampPosition, 0.2f, world.GetComponent<ezse::Light>(m_lamp).color);
-}
-
-// Draws every Collider in green, as the PhysicsScene has it. Runs each tick right after the
-// PhysicsSyncSystem, before anything moves: exactly what a ray hits until the next tick. The mesh
-// of a moving entity is drawn between two ticks, so it can differ from its collider.
-class ColliderDrawSystem : public ezse::System {
-public:
-    explicit ColliderDrawSystem(ezse::DebugDraw& debugDraw);
-
-protected:
-    void Update(ezse::World& world, float deltaTime) override;
-
-private:
-    ezse::DebugDraw& m_debugDraw;
-};
-
-ColliderDrawSystem::ColliderDrawSystem(ezse::DebugDraw& debugDraw) : m_debugDraw(debugDraw) {}
-
-void ColliderDrawSystem::Update(ezse::World& world, float) {
-    const ezse::Vec3 color{0.0f, 1.0f, 0.0f};
-    // Drawn this much larger, in meters: lines exactly on the faces of a mesh would flicker. Not
-    // the 0.01 of the white box around the orange cube, or the lines would cover each other.
-    const float margin = 0.02f;
-
-    for (const ezse::Entity entity : GetEntities()) {
-        const ezse::Shape shape = ezse::WorldShape(world.GetComponent<ezse::Collider>(entity),
-                                                   world.GetComponent<ezse::Transform>(entity));
-        if (const ezse::Sphere* sphere = std::get_if<ezse::Sphere>(&shape)) {
-            m_debugDraw.DrawSphere(sphere->center, sphere->radius + margin, color);
-        } else if (const ezse::Box* box = std::get_if<ezse::Box>(&shape)) {
-            m_debugDraw.DrawBox(box->center,
-                                box->halfExtents + ezse::Vec3{margin, margin, margin},
-                                box->rotation,
-                                color);
-        } else if (const ezse::Capsule* capsule = std::get_if<ezse::Capsule>(&shape)) {
-            m_debugDraw.DrawCapsule(capsule->center,
-                                    capsule->halfHeight,
-                                    capsule->radius + margin,
-                                    capsule->rotation,
-                                    color);
-        }
-    }
 }
 
 // A left click casts a ray from the middle of the view. The ray, the hit and its normal stay for
@@ -604,10 +563,7 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
                                      engine.GetDebugUI(),
                                      world.GetResource<ezse::PhysicsScene>(),
                                      engine.GetDebugDraw());
-    // In PreUpdate, after the PhysicsSyncSystem that the Engine has already added there.
-    world.AddSystem<ColliderDrawSystem>(ezse::SimulationGroup::PreUpdate,
-                                        ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
-                                        engine.GetDebugDraw());
+    engine.GetColliderDraw().SetEnabled(true);
     // Shows the shapes of DebugDraw; the DebugDrawSystem of the Engine draws them.
     world.AddSystem<DebugShapesSystem>(ezse::PresentationGroup::Update,
                                        ezse::MakeSignature<>(),

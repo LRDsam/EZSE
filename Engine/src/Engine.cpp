@@ -10,6 +10,7 @@
 #include "EZSE/Engine/Components/Velocity.h"
 #include "EZSE/Engine/Components/WorldMatrix.h"
 #include "EZSE/Engine/Systems/CameraSystem.h"
+#include "EZSE/Engine/Systems/ColliderDrawSystem.h"
 #include "EZSE/Engine/Systems/DebugDrawSystem.h"
 #include "EZSE/Engine/Systems/LightSystem.h"
 #include "EZSE/Engine/Systems/PhysicsSyncSystem.h"
@@ -238,11 +239,21 @@ DebugUI& Engine::GetDebugUI() {
     return m_debugUI;
 }
 
+ColliderDrawSystem& Engine::GetColliderDraw() {
+    EZSE_ASSERT(!IsHeadless(), "Colliders are not drawn when running headless");
+    return *m_colliderDraw;
+}
+
 DebugDraw& Engine::GetDebugDraw() {
     return m_debugDraw;
 }
 
 void Engine::InitPresentation(const EngineDesc& desc) {
+    // In the simulation, because it shows the state of a tick: after the PhysicsSyncSystem, which
+    // the constructor has already added to this group.
+    m_colliderDraw = &m_world.AddSystem<ColliderDrawSystem>(SimulationGroup::PreUpdate,
+                                                            MakeSignature<Transform, Collider>(),
+                                                            m_debugDraw);
     // PostUpdate computes the WorldMatrix after the game changed this frame, before drawing.
     m_world.AddSystem<WorldMatrixSystem>(PresentationGroup::PostUpdate,
                                          MakeSignature<Transform>(),

@@ -61,6 +61,7 @@ add_library(EZSEEngine STATIC
     include/EZSE/Engine/SimulationTime.h
     include/EZSE/Engine/Systems/CameraSystem.h
     include/EZSE/Engine/Systems/CharacterMovementSystem.h
+    include/EZSE/Engine/Systems/ColliderDrawSystem.h
     include/EZSE/Engine/Systems/DebugDrawSystem.h
     include/EZSE/Engine/Systems/LightSystem.h
     include/EZSE/Engine/Systems/PhysicsSyncSystem.h
@@ -84,6 +85,7 @@ add_library(EZSEEngine STATIC
     src/Resources/Obj.cpp
     src/Systems/CameraSystem.cpp
     src/Systems/CharacterMovementSystem.cpp
+    src/Systems/ColliderDrawSystem.cpp
     src/Systems/DebugDrawSystem.cpp
     src/Systems/LightSystem.cpp
     src/Systems/PhysicsSyncSystem.cpp

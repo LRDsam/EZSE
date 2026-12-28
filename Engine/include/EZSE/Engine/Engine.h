@@ -20,6 +20,8 @@
 
 namespace ezse {
 
+class ColliderDrawSystem;
+
 struct EngineDesc {
     // The window to open. Empty runs headless, as a server does: no window, Renderer, resources
     // or debug UI, and only SystemPhase::Simulation runs.
@@ -41,12 +43,12 @@ public:
     // Registers the built-in components (Transform, MeshRenderer, Camera, Light, PreviousTransform,
     // WorldMatrix, Collider, Velocity, CharacterController) in its World, adds a PhysicsScene to it
     // as a resource, and adds its own systems, each in its group: the transform history, the
-    // physics, the WorldMatrix, and the camera, lights and drawing in PresentationGroup::Render.
-    // The game registers and adds only its own components and systems, and the
-    // CharacterMovementSystem if it has characters: that one runs after the systems of the game.
-    // Headless, the Engine adds only the transform history and the physics: the WorldMatrix and
-    // drawing belong to the presentation. Returns nullptr if something in desc is wrong or fails
-    // to start.
+    // physics, the drawing of the colliders (off by default), the WorldMatrix, and the camera,
+    // lights and drawing in PresentationGroup::Render. The game registers and adds only its own
+    // components and systems, and the CharacterMovementSystem if it has characters: that one runs
+    // after the systems of the game. Headless, the Engine adds only the transform history and the
+    // physics: the rest is there to be seen. Returns nullptr if something in desc is wrong or
+    // fails to start.
     static std::unique_ptr<Engine> Create(const EngineDesc& desc);
 
     ~Engine();
@@ -92,11 +94,15 @@ public:
 
     DebugUI& GetDebugUI();
 
+    // To switch the drawing of the colliders on and off.
+    ColliderDrawSystem& GetColliderDraw();
+
 private:
     Engine(std::unique_ptr<Window> window, std::unique_ptr<Renderer> renderer,
            const EngineDesc& desc);
 
-    // The part that needs a window: the WorldMatrix, camera, lights, drawing and the debug UI.
+    // The part that needs a window: drawing the colliders, the WorldMatrix, camera, lights,
+    // drawing and the debug UI.
     void InitPresentation(const EngineDesc& desc);
     // The loop with a window: the screen sets the pace, each frame runs the ticks that are due.
     void RunWithWindow();
@@ -115,6 +121,7 @@ private:
     // Enabled only with a window; declared after m_window, which the constructor reads for it.
     DebugDraw m_debugDraw;
     World m_world;
+    ColliderDrawSystem* m_colliderDraw = nullptr; // owned by m_world; nullptr when headless
     bool m_quitRequested = false;
     std::chrono::steady_clock::duration m_tickDuration;
     SimulationTime m_simulationTime;

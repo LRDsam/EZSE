@@ -17,6 +17,7 @@
 #include "EZSE/Engine/Resources/ResourceCache.h"
 #include "EZSE/Engine/SimulationTime.h"
 #include "EZSE/Engine/Systems/CharacterMovementSystem.h"
+#include "EZSE/Engine/Systems/ColliderDrawSystem.h"
 #include "EZSE/Engine/Systems/PhysicsSyncSystem.h"
 #include "EZSE/Engine/Systems/TransformHistorySystem.h"
 #include "EZSE/Engine/Systems/WorldMatrixSystem.h"
@@ -1632,6 +1633,65 @@ void TestCharacterJump() {
           "CharacterMovement: after a jump it lands again");
 }
 
+void TestColliderDrawSystem() {
+    ezse::World world;
+    world.RegisterComponent<ezse::Transform>();
+    world.RegisterComponent<ezse::Collider>();
+    ezse::DebugDraw debugDraw{true};
+    ezse::ColliderDrawSystem& system = world.AddSystem<ezse::ColliderDrawSystem>(
+        ezse::SimulationGroup::PreUpdate,
+        ezse::MakeSignature<ezse::Transform, ezse::Collider>(), debugDraw);
+    Check(!system.IsEnabled(), "ColliderDraw: it is off by default");
+    // Runs one tick and gives the lines it left.
+    const auto tick = [&world, &debugDraw]() {
+        debugDraw.BeginTick();
+        world.Update(ezse::SystemPhase::Simulation, 1.0f / 30.0f);
+        debugDraw.EndTick();
+        std::vector<ezse::LineVertex> vertices;
+        debugDraw.CollectVertices(vertices);
+        return vertices;
+    };
+    // How far the lines reach from center along each axis.
+    const auto reach = [](const std::vector<ezse::LineVertex>& vertices, const ezse::Vec3& center) {
+        ezse::Vec3 result;
+        for (const ezse::LineVertex& vertex : vertices) {
+            result.x = std::max(result.x, std::abs(vertex.position.x - center.x));
+            result.y = std::max(result.y, std::abs(vertex.position.y - center.y));
+            result.z = std::max(result.z, std::abs(vertex.position.z - center.z));
+        }
+        return result;
+    };
+
+    const ezse::Vec3 position{5.0f, 1.0f, -3.0f};
+    const ezse::Entity entity = world.CreateEntity();
+    world.AddComponent(entity, ezse::Transform{.position = position, .scale = {2.0f, 2.0f, 2.0f}});
+    system.SetEnabled(true);
+    Check(tick().empty(), "ColliderDraw: an entity without a Collider is not drawn");
+
+    world.AddComponent(entity, ezse::Collider{ezse::Box{.halfExtents = {1.0f, 2.0f, 3.0f}}});
+    system.SetEnabled(false);
+    Check(!system.IsEnabled() && tick().empty(), "ColliderDraw: switched off, it draws nothing");
+    system.SetEnabled(true);
+    const std::vector<ezse::LineVertex> box = tick();
+    Check(box.size() == 24 &&
+              ezse::Length(reach(box, position) - ezse::Vec3{2.02f, 4.02f, 6.02f}) < 0.001f,
+          "ColliderDraw: a box is drawn where the Transform puts it, a little larger");
+    Check(std::all_of(box.begin(), box.end(),
+                      [](const ezse::LineVertex& vertex) {
+                          return ezse::Length(vertex.color - ezse::Vec3{0.0f, 1.0f, 0.0f}) == 0.0f;
+                      }),
+          "ColliderDraw: the lines are green");
+
+    world.GetComponent<ezse::Collider>(entity).shape = ezse::Sphere{.radius = 0.5f};
+    Check(ezse::Length(reach(tick(), position) - ezse::Vec3{1.02f, 1.02f, 1.02f}) < 0.001f,
+          "ColliderDraw: a sphere is drawn, a little larger");
+
+    world.GetComponent<ezse::Collider>(entity).shape =
+        ezse::Capsule{.halfHeight = 0.6f, .radius = 0.3f};
+    Check(ezse::Length(reach(tick(), position) - ezse::Vec3{0.62f, 1.82f, 0.62f}) < 0.001f,
+          "ColliderDraw: a capsule is drawn, a little larger");
+}
+
 int main() {
     TestModelMatrix();
     TestCameraView();
@@ -1662,6 +1722,7 @@ int main() {
     TestCharacterWalk();
     TestCharacterSlope();
     TestCharacterJump();
+    TestColliderDrawSystem();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;
