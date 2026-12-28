@@ -1751,9 +1751,10 @@ void TestLoadLevel() {
 
     std::cout << "(the next check logs an error on purpose)\n";
     Check(!ezse::LoadLevel(*engine, "test/missing.gltf") && placed.GetEntities().empty(),
-          "LoadLevel: a file that is not there gives false and no entities");
+          "LoadLevel: a file that is not there gives nothing and no entities");
 
-    Check(ezse::LoadLevel(*engine, "test/level.gltf"), "LoadLevel: a level loads without a window");
+    const std::optional<ezse::Level> level = ezse::LoadLevel(*engine, "test/level.gltf");
+    Check(level && level->markers.empty(), "LoadLevel: a level loads without a window");
     Check(placed.GetEntities().size() == 4,
           "LoadLevel: an entity per submesh, and one for a collider without an object");
     Check(solid.GetEntities().size() == 3, "LoadLevel: each UBX_ node becomes one Collider");
@@ -1781,6 +1782,58 @@ void TestLoadLevel() {
                        "puts it, on the entity of the object");
     Check(foundParts, "LoadLevel: an object with two submeshes gets one collider");
     Check(foundAlone, "LoadLevel: a collider without an object is placed like its node");
+
+    std::filesystem::remove_all(directory, error);
+}
+
+void TestLoadLevelMarkers() {
+    const std::filesystem::path directory =
+        std::filesystem::temp_directory_path() / "ezse-engine-tests-markers";
+    std::error_code error;
+    std::filesystem::remove_all(directory, error);
+    std::filesystem::create_directories(directory, error);
+    WriteTextFile(directory / "level.gltf", MakeGltf(std::string(c_gltfOneMesh) + R"(,
+        "nodes": [
+            {"name": "SPAWN_A", "mesh": 0, "translation": [1, 2, 3],
+             "rotation": [0, 0.7071068, 0, 0.7071068], "scale": [2, 2, 2]},
+            {"name": "Floor", "mesh": 0},
+            {"name": "SPAWN_B", "mesh": 0},
+            {"name": "GOAL_A", "mesh": 0}
+        ])"));
+
+    std::unique_ptr<ezse::Engine> engine = ezse::Engine::Create({.window = std::nullopt});
+    if (!engine) {
+        Check(false, "LoadLevel: a headless Engine is created for the markers");
+        return;
+    }
+    engine->GetFileSystem().MountDirectory(directory, "test");
+    const ezse::Query& placed =
+        engine->GetWorld().AddQuery(ezse::MakeSignature<ezse::Transform>());
+
+    const std::vector<std::string_view> spawns{"SPAWN_"};
+    const std::optional<ezse::Level> level =
+        ezse::LoadLevel(*engine, "test/level.gltf", spawns);
+    Check(level && level->markers.size() == 2 && level->markers[0].name == "SPAWN_A" &&
+              level->markers[1].name == "SPAWN_B",
+          "LoadLevel: nodes with the prefix come back as markers, with their names");
+    Check(placed.GetEntities().size() == 2,
+          "LoadLevel: a marker gets no entity, a node with another prefix does");
+    if (level && level->markers.size() == 2) {
+        // The middle of the bottom of the triangle is (0.5, 0, 0): scaled by 2 and turned from +X
+        // to -Z.
+        const ezse::Transform& transform = level->markers[0].transform;
+        Check(ezse::Length(transform.position - ezse::Vec3{1.0f, 2.0f, 2.0f}) < 0.001f,
+              "LoadLevel: a marker lies at the middle of the bottom of its mesh");
+        Check(ezse::Length(ezse::Rotate(transform.rotation, ezse::Vec3::Right) -
+                           ezse::Vec3::Forward) < 0.001f,
+              "LoadLevel: a marker is turned like its node");
+        Check(NearlyEqual(transform.scale, {1.0f, 1.0f, 1.0f}),
+              "LoadLevel: a marker does not take over the scale");
+    }
+
+    const std::vector<std::string_view> both{"SPAWN_", "GOAL_"};
+    const std::optional<ezse::Level> withGoal = ezse::LoadLevel(*engine, "test/level.gltf", both);
+    Check(withGoal && withGoal->markers.size() == 3, "LoadLevel: several prefixes work together");
 
     std::filesystem::remove_all(directory, error);
 }
@@ -1817,6 +1870,7 @@ int main() {
     TestCharacterJump();
     TestColliderDrawSystem();
     TestLoadLevel();
+    TestLoadLevelMarkers();
 
     std::cout << failureCount << " check(s) failed\n";
     return failureCount == 0 ? 0 : 1;

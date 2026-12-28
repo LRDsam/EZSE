@@ -1049,8 +1049,9 @@ gemerged (fast-forward), van branch `step-44-collider-draw`. Door Claude, met te
 gebruiker heeft de lijnen in Sandbox gezien.
 
 Stap 45 (een level laden, besluiten 398 tot en met 400) op branch `step-45-level`: 45a `LoadLevel` met
-objecten en colliders, ook headless, is af (28 december 2026, door Claude, met tests in `EngineTests`).
-Nu 45b: de markeringen.
+objecten en colliders, ook headless, en 45b de markeringen (28 december 2026, door Claude, met tests in
+`EngineTests`). Stap 45 is af en op 28 december 2026 in `main` gemerged (fast-forward). De gebruiker
+heeft `arena_2` in EZPeek in beeld gezien.
 
 Het render-werk (de schaduwen verbeteren en andere punten uit Daarna) loopt parallel door op eigen
 branches `render-...`, met stapnummers R1, R2, ...; zie "Branches" onder Werkwijze.

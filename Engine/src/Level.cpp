@@ -27,7 +27,9 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <variant>
 
@@ -38,6 +40,12 @@ namespace {
 // A node whose name starts with this is a box collider, not drawn. UBX_<name> belongs to the
 // node <name>.
 constexpr std::string_view c_colliderPrefix = "UBX_";
+
+// Whether name starts with one of prefixes.
+bool StartsWithAny(std::string_view name, std::span<const std::string_view> prefixes) {
+    return std::any_of(prefixes.begin(), prefixes.end(),
+                       [name](std::string_view prefix) { return name.starts_with(prefix); });
+}
 
 // The smallest box along the axes around the vertices of mesh, in the space of the mesh. mesh
 // has at least one vertex.
@@ -110,10 +118,11 @@ Box ToObjectSpace(const Box& worldBox, const Transform& object) {
 
 } // namespace
 
-bool LoadLevel(Engine& engine, std::string_view path) {
+std::optional<Level> LoadLevel(Engine& engine, std::string_view path,
+                               std::span<const std::string_view> markerPrefixes) {
     const std::optional<SceneData> sceneData = LoadSceneData(engine.GetFileSystem(), path);
     if (!sceneData) {
-        return false;
+        return std::nullopt;
     }
     World& world = engine.GetWorld();
     // Headless there is nothing to draw with: the entities then get no MeshRenderer.
@@ -132,7 +141,7 @@ bool LoadLevel(Engine& engine, std::string_view path) {
     std::uint32_t count = 0;
     for (std::size_t i = 0; i < sceneData->nodes.size(); ++i) {
         const SceneNode& node = sceneData->nodes[i];
-        if (node.name.starts_with(c_colliderPrefix)) {
+        if (node.name.starts_with(c_colliderPrefix) || StartsWithAny(node.name, markerPrefixes)) {
             continue;
         }
 
@@ -165,7 +174,7 @@ bool LoadLevel(Engine& engine, std::string_view path) {
     // The UBX_ nodes, after all visible nodes: the node a collider belongs to can come later in
     // the file.
     for (const SceneNode& node : sceneData->nodes) {
-        if (!node.name.starts_with(c_colliderPrefix)) {
+        if (!node.name.starts_with(c_colliderPrefix) || StartsWithAny(node.name, markerPrefixes)) {
             continue;
         }
 
@@ -211,9 +220,31 @@ bool LoadLevel(Engine& engine, std::string_view path) {
         }
     }
 
-    LogInfo("Loaded {} nodes and created {} entities from '{}'", sceneData->nodes.size(), count,
-            path);
-    return true;
+    Level level;
+    for (const SceneNode& node : sceneData->nodes) {
+        if (!StartsWithAny(node.name, markerPrefixes)) {
+            continue;
+        }
+
+        const std::optional<Aabb> bounds = ComputeBounds(sceneData->meshes[node.mesh]);
+        if (!bounds) {
+            LogWarn("Marker node '{}' in '{}' has no vertices; it is skipped", node.name, path);
+            continue;
+        }
+        const Vec3 localBottom{(bounds->min.x + bounds->max.x) * 0.5f, bounds->min.y,
+                               (bounds->min.z + bounds->max.z) * 0.5f};
+        // The same point in the world: scaled, then turned, then moved, like the node itself.
+        const Transform& transform = node.transform;
+        const Vec3 worldBottom =
+            transform.position + Rotate(transform.rotation, Scale(transform.scale, localBottom));
+        level.markers.push_back(LevelMarker{
+            .name = node.name,
+            .transform = {.position = worldBottom, .rotation = transform.rotation}});
+    }
+
+    LogInfo("Loaded {} nodes from '{}': {} entities and {} markers", sceneData->nodes.size(), path,
+            count, level.markers.size());
+    return level;
 }
 
 } // namespace ezse
