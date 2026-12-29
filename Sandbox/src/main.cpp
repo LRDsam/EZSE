@@ -54,7 +54,7 @@ struct Spin {
 
 // Lets the keyboard and the mouse move and turn an entity.
 struct CameraController {
-    float moveSpeed = 1.0f; // units per second.
+    float moveSpeed = 1.0f;         // units per second.
     float lookSensitivity = 0.002f; // radians per pixel of mouse movement.
     // The look angles are kept here as input and turned into the rotation of the Transform; with
     // two angles the limit on pitch is easy, which it is not on a Quat.
@@ -75,13 +75,12 @@ private:
     ezse::Engine& m_engine;
 };
 
-GameControlSystem::GameControlSystem(ezse::Window& window, ezse::Engine& engine) :
-    m_window(window), m_engine(engine) {}
+GameControlSystem::GameControlSystem(ezse::Window& window, ezse::Engine& engine)
+    : m_window(window), m_engine(engine) {}
 
 void GameControlSystem::Update(ezse::World&, float) {
     for (const ezse::WindowEvent& event : m_window.GetEvents()) {
-        if (const ezse::KeyPressed* pressed =
-            std::get_if<ezse::KeyPressed>(&event)) {
+        if (const ezse::KeyPressed* pressed = std::get_if<ezse::KeyPressed>(&event)) {
             if (pressed->key == ezse::Key::Escape) {
                 m_engine.Quit();
             }
@@ -129,8 +128,8 @@ private:
     ezse::Engine& m_engine;
 };
 
-CameraControlSystem::CameraControlSystem(ezse::Window& window, ezse::Engine& engine) :
-    m_window(window), m_engine(engine) {}
+CameraControlSystem::CameraControlSystem(ezse::Window& window, ezse::Engine& engine)
+    : m_window(window), m_engine(engine) {}
 
 void CameraControlSystem::Update(ezse::World& world, float deltaTime) {
     if (m_engine.GetDebugUI().IsVisible()) {
@@ -162,9 +161,8 @@ void CameraControlSystem::Update(ezse::World& world, float deltaTime) {
         transform.rotation =
             ezse::FromEuler(ezse::Vec3{cameraController.pitch, cameraController.yaw, 0.0f});
         // Walking follows only the yaw, so looking up or down does not slow it.
-        const ezse::Vec3 moveEntity = ezse::TransformDirection(
-            ezse::RotationY(cameraController.yaw),
-            move);
+        const ezse::Vec3 moveEntity =
+            ezse::TransformDirection(ezse::RotationY(cameraController.yaw), move);
         transform.position =
             transform.position + (moveEntity * (cameraController.moveSpeed * deltaTime));
     }
@@ -184,8 +182,8 @@ private:
     int m_ticksPerSecond;
 };
 
-TickLogSystem::TickLogSystem(ezse::Engine& engine, int ticksPerSecond) :
-    m_engine(engine), m_ticksPerSecond(ticksPerSecond) {}
+TickLogSystem::TickLogSystem(ezse::Engine& engine, int ticksPerSecond)
+    : m_engine(engine), m_ticksPerSecond(ticksPerSecond) {}
 
 void TickLogSystem::Update(ezse::World& world, float) {
     const std::uint64_t tick = m_engine.GetSimulationTime().tick;
@@ -196,9 +194,7 @@ void TickLogSystem::Update(ezse::World& world, float) {
     for (const ezse::Entity entity : GetEntities()) {
         const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
         // ToEuler gives the yaw between -180 and 180 degrees.
-        ezse::LogInfo("Tick {}: entity {} turned to {:.1f} degrees",
-                      tick,
-                      entity.id,
+        ezse::LogInfo("Tick {}: entity {} turned to {:.1f} degrees", tick, entity.id,
                       ezse::ToEuler(transform.rotation).y * radiansToDegrees);
     }
 }
@@ -220,8 +216,8 @@ private:
 };
 
 DebugShapesSystem::DebugShapesSystem(ezse::DebugDraw& debugDraw, ezse::Entity boxed,
-                                     ezse::Entity lamp) :
-    m_debugDraw(debugDraw), m_boxed(boxed), m_lamp(lamp) {}
+                                     ezse::Entity lamp)
+    : m_debugDraw(debugDraw), m_boxed(boxed), m_lamp(lamp) {}
 
 void DebugShapesSystem::Update(ezse::World& world, float) {
     // The directions of the world axes, one meter each, in the usual colors: X red, Y green,
@@ -261,8 +257,8 @@ private:
 };
 
 RaycastSystem::RaycastSystem(const ezse::InputState& input, const ezse::DebugUI& debugUI,
-                             const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw) :
-    m_input(input), m_debugUI(debugUI), m_scene(scene), m_debugDraw(debugDraw) {}
+                             const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw)
+    : m_input(input), m_debugUI(debugUI), m_scene(scene), m_debugDraw(debugDraw) {}
 
 void RaycastSystem::Update(ezse::World& world, float) {
     if (m_debugUI.IsVisible() || !m_input.WasPressed(ezse::MouseButton::Left)) {
@@ -282,9 +278,7 @@ void RaycastSystem::Update(ezse::World& world, float) {
 
         const std::optional<ezse::RaycastHit> hit = m_scene.Raycast(ray, maxDistance);
         if (!hit) {
-            m_debugDraw.DrawLine(ray.origin,
-                                 ray.origin + ray.direction * maxDistance,
-                                 rayColor,
+            m_debugDraw.DrawLine(ray.origin, ray.origin + ray.direction * maxDistance, rayColor,
                                  duration);
             ezse::LogInfo("The ray hit nothing within {:.0f} m", maxDistance);
             continue;
@@ -317,8 +311,8 @@ private:
 };
 
 ShapeCastSystem::ShapeCastSystem(const ezse::InputState& input, const ezse::DebugUI& debugUI,
-                                 const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw) :
-    m_input(input), m_debugUI(debugUI), m_scene(scene), m_debugDraw(debugDraw) {}
+                                 const ezse::PhysicsScene& scene, ezse::DebugDraw& debugDraw)
+    : m_input(input), m_debugUI(debugUI), m_scene(scene), m_debugDraw(debugDraw) {}
 
 void ShapeCastSystem::Update(ezse::World& world, float) {
     if (m_debugUI.IsVisible() || !m_input.WasPressed(ezse::MouseButton::Right)) {
@@ -335,8 +329,7 @@ void ShapeCastSystem::Update(ezse::World& world, float) {
         const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
         // Upright whichever way the camera looks, as a character stands; a camera looks along
         // its own -Z.
-        const ezse::Capsule body{
-            .center = transform.position, .halfHeight = 0.6f, .radius = 0.3f};
+        const ezse::Capsule body{.center = transform.position, .halfHeight = 0.6f, .radius = 0.3f};
         const ezse::Vec3 direction = ezse::Rotate(transform.rotation, ezse::Vec3::Forward);
         const auto drawBody = [this, &body, duration](const ezse::Vec3& center,
                                                       const ezse::Vec3& color) {
@@ -345,8 +338,7 @@ void ShapeCastSystem::Update(ezse::World& world, float) {
         };
         drawBody(body.center, startColor);
 
-        const std::optional<ezse::RaycastHit> hit =
-            m_scene.ShapeCast(body, direction, maxDistance);
+        const std::optional<ezse::RaycastHit> hit = m_scene.ShapeCast(body, direction, maxDistance);
         if (!hit) {
             const ezse::Vec3 end = body.center + direction * maxDistance;
             m_debugDraw.DrawLine(body.center, end, pathColor, duration);
@@ -384,9 +376,8 @@ ezse::Entity CreateSimulation(ezse::World& world) {
     // Suzanne from Blender, left of the cubes: half size. Interpolated, so she turns smoothly
     // between the ticks; headless nobody reads it, but the simulation stays the same.
     const ezse::Entity monkey = world.CreateEntity();
-    world.AddComponent(monkey, ezse::Transform{
-        .position = {-1.75f, -2.0f, 0.0f},
-        .scale = {0.5f, 0.5f, 0.5f}});
+    world.AddComponent(
+        monkey, ezse::Transform{.position = {-1.75f, -2.0f, 0.0f}, .scale = {0.5f, 0.5f, 0.5f}});
     world.AddComponent(monkey, Spin{.speed = {0.0f, 2.5f, 0.0f}});
     // A box just around the mesh, in its own size: the scale of the Transform halves it as well.
     world.AddComponent(monkey, ezse::Collider{ezse::Box{.center = {0.0f, -0.016f, 0.022f},
@@ -406,9 +397,8 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     ezse::World& world = engine.GetWorld();
     world.RegisterComponent<CameraController>();
 
-    const ezse::ShaderHandle shader = resources.LoadShader(
-        "engine/shaders/lit.vert",
-        "engine/shaders/lit.frag");
+    const ezse::ShaderHandle shader =
+        resources.LoadShader("engine/shaders/lit.vert", "engine/shaders/lit.frag");
 
     // A missing texture or mesh gives a fallback (magenta) instead of stopping.
     const ezse::TextureHandle checkerTexture =
@@ -426,38 +416,38 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     // The textured cube in the middle.
     const ezse::Entity cube = world.CreateEntity();
     world.AddComponent(cube, ezse::Transform{.position = {0.0f, -2.0f, 0.0f}});
-    world.AddComponent(cube, ezse::MeshRenderer{cubeMesh,
-                                                {.shader = shader, .texture = checkerTexture}});
+    world.AddComponent(cube,
+                       ezse::MeshRenderer{cubeMesh, {.shader = shader, .texture = checkerTexture}});
     // The size of the mesh of 1 meter.
     const ezse::Collider cubeCollider{ezse::Box{.halfExtents = {0.5f, 0.5f, 0.5f}}};
     world.AddComponent(cube, cubeCollider);
 
     // The monkey from the simulation gets its mesh, with the checkerboard to show her uvs.
-    world.AddComponent(monkey, ezse::MeshRenderer{monkeyMesh,
-                                                  {.shader = shader, .texture = checkerTexture}});
+    world.AddComponent(
+        monkey, ezse::MeshRenderer{monkeyMesh, {.shader = shader, .texture = checkerTexture}});
 
     // All colors in this file are linear: they go to the shader unchanged, and the window converts
     // the result to sRGB. An sRGB color c becomes roughly c^2.2 (0.5 becomes 0.214).
     // A second cube with the same mesh: no texture (white), an orange tint and a different shine.
     const ezse::Entity orangeCube = world.CreateEntity();
     world.AddComponent(orangeCube, ezse::Transform{.position = {1.5f, -2.0f, 0.0f}});
-    world.AddComponent(orangeCube, ezse::MeshRenderer{cubeMesh, {
-        .shader = shader,
-        .tint = {1.0f, 0.214f, 0.010f},
-        .shininess = 16.0f,
-        .specularStrength = 1.0f}});
+    world.AddComponent(orangeCube, ezse::MeshRenderer{cubeMesh,
+                                                      {.shader = shader,
+                                                       .tint = {1.0f, 0.214f, 0.010f},
+                                                       .shininess = 16.0f,
+                                                       .specularStrength = 1.0f}});
     world.AddComponent(orangeCube, cubeCollider);
 
     // A room around everything: a floor under the cubes and four walls, open at the top. Grey
     // checkerboard with little shine, so it does not look like the cubes.
     const ezse::Entity room = world.CreateEntity();
     world.AddComponent(room, ezse::Transform{});
-    world.AddComponent(room, ezse::MeshRenderer{roomMesh, {
-        .shader = shader,
-        .texture = checkerTexture,
-        .tint = {0.319f, 0.319f, 0.319f},
-        .shininess = 8.0f,
-        .specularStrength = 0.1f}});
+    world.AddComponent(room, ezse::MeshRenderer{roomMesh,
+                                                {.shader = shader,
+                                                 .texture = checkerTexture,
+                                                 .tint = {0.319f, 0.319f, 0.319f},
+                                                 .shininess = 8.0f,
+                                                 .specularStrength = 0.1f}});
 
     // What the floor of the room collides with, its top at y = -2.5. Its own entity without a
     // mesh: one box around the whole room would have the camera inside. It ends 5 cm before the
@@ -471,53 +461,48 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     // capsule against, as two characters will.
     const ezse::Entity standing = world.CreateEntity();
     world.AddComponent(standing, ezse::Transform{.position = {3.0f, -1.6f, -1.5f}});
-    world.AddComponent(standing,
-                       ezse::Collider{ezse::Capsule{.halfHeight = 0.6f, .radius = 0.3f}});
+    world.AddComponent(standing, ezse::Collider{ezse::Capsule{.halfHeight = 0.6f, .radius = 0.3f}});
 
     // A ray logs the id of what it hits; this tells which is which.
-    ezse::LogInfo("Colliders: monkey {}, cube {}, orange cube {}, floor {}, capsule {}",
-                  monkey.id, cube.id, orangeCube.id, floor.id, standing.id);
+    ezse::LogInfo("Colliders: monkey {}, cube {}, orange cube {}, floor {}, capsule {}", monkey.id,
+                  cube.id, orangeCube.id, floor.id, standing.id);
 
     // The sun: a white directional light, turned so it shines in the direction (-0.5, -1, -0.7),
     // like the light that Sandbox set by hand before.
     const float degrees = std::numbers::pi_v<float> / 180.0f;
     const ezse::Entity sun = world.CreateEntity();
-    world.AddComponent(sun, ezse::Transform{
-        .rotation = ezse::FromEuler(ezse::Vec3{-50.6f * degrees, 35.5f * degrees, 0.0f})});
+    world.AddComponent(sun, ezse::Transform{.rotation = ezse::FromEuler(ezse::Vec3{
+                                                -50.6f * degrees, 35.5f * degrees, 0.0f})});
     world.AddComponent(sun, ezse::Light{});
     // The light that reaches every surface from all sides.
     const ezse::Entity ambient = world.CreateEntity();
     world.AddComponent(ambient, ezse::Transform{});
-    world.AddComponent(ambient, ezse::Light{
-        .type = ezse::LightType::Ambient,
-        .color = {0.019f, 0.019f, 0.019f}});
+    world.AddComponent(
+        ambient, ezse::Light{.type = ezse::LightType::Ambient, .color = {0.019f, 0.019f, 0.019f}});
     // A warm lamp just in front of the middle cube (its front face is at z = 0.5).
     const ezse::Entity lamp = world.CreateEntity();
     world.AddComponent(lamp, ezse::Transform{.position = {0.0f, -2.0f, 1.25f}});
-    world.AddComponent(lamp, ezse::Light{
-        .type = ezse::LightType::Point,
-        .color = {1.0f, 0.604f, 0.319f},
-        .intensity = 2.0f,
-        .range = 8.0f});
+    world.AddComponent(lamp, ezse::Light{.type = ezse::LightType::Point,
+                                         .color = {1.0f, 0.604f, 0.319f},
+                                         .intensity = 2.0f,
+                                         .range = 8.0f});
     // A cool lamp behind and to the left of Suzanne, so both lamps can be told apart.
     const ezse::Entity blueLamp = world.CreateEntity();
     world.AddComponent(blueLamp, ezse::Transform{.position = {-3.0f, -1.5f, -1.5f}});
-    world.AddComponent(blueLamp, ezse::Light{
-        .type = ezse::LightType::Point,
-        .color = {0.319f, 0.448f, 1.0f},
-        .intensity = 2.0f,
-        .range = 6.0f});
+    world.AddComponent(blueLamp, ezse::Light{.type = ezse::LightType::Point,
+                                             .color = {0.319f, 0.448f, 1.0f},
+                                             .intensity = 2.0f,
+                                             .range = 6.0f});
     // A white spot light above the orange cube, turned to shine straight down.
     const ezse::Entity spot = world.CreateEntity();
-    world.AddComponent(spot, ezse::Transform{
-        .position = {1.5f, 1.0f, 0.0f},
-        .rotation = ezse::FromEuler(ezse::Vec3{-90.0f * degrees, 0.0f, 0.0f})});
-    world.AddComponent(spot, ezse::Light{
-        .type = ezse::LightType::Spot,
-        .intensity = 3.0f,
-        .range = 6.0f,
-        .innerAngle = 0.4f,
-        .outerAngle = 0.45f});
+    world.AddComponent(spot, ezse::Transform{.position = {1.5f, 1.0f, 0.0f},
+                                             .rotation = ezse::FromEuler(
+                                                 ezse::Vec3{-90.0f * degrees, 0.0f, 0.0f})});
+    world.AddComponent(spot, ezse::Light{.type = ezse::LightType::Spot,
+                                         .intensity = 3.0f,
+                                         .range = 6.0f,
+                                         .innerAngle = 0.4f,
+                                         .outerAngle = 0.45f});
 
     // Debug panel for all lights in the Sandbox.
     engine.GetDebugUI().AddPanel("Light", [sun, ambient, lamp, blueLamp, spot](ezse::World& world) {
@@ -541,10 +526,8 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
 
     // Program controls (quit, debug UI, cursor) read the events of this frame, so they run once per
     // frame; in the simulation a key press would be missed in frames without a tick.
-    world.AddSystem<GameControlSystem>(ezse::PresentationGroup::Update,
-                                       ezse::MakeSignature<>(),
-                                       engine.GetWindow(),
-                                       engine);
+    world.AddSystem<GameControlSystem>(ezse::PresentationGroup::Update, ezse::MakeSignature<>(),
+                                       engine.GetWindow(), engine);
     // The fly camera is a debug tool, not a player: per frame, so looking around stays smooth.
     world.AddSystem<CameraControlSystem>(ezse::PresentationGroup::Update,
                                          ezse::MakeSignature<ezse::Transform, CameraController>(),
@@ -552,24 +535,17 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     // After the fly camera, so the ray follows the view of this frame.
     world.AddSystem<RaycastSystem>(ezse::PresentationGroup::Update,
                                    ezse::MakeSignature<ezse::Transform, CameraController>(),
-                                   engine.GetFrameInput(),
-                                   engine.GetDebugUI(),
-                                   world.GetResource<ezse::PhysicsScene>(),
-                                   engine.GetDebugDraw());
+                                   engine.GetFrameInput(), engine.GetDebugUI(),
+                                   world.GetResource<ezse::PhysicsScene>(), engine.GetDebugDraw());
     // The same for a sweep, on the right mouse button.
-    world.AddSystem<ShapeCastSystem>(ezse::PresentationGroup::Update,
-                                     ezse::MakeSignature<ezse::Transform, CameraController>(),
-                                     engine.GetFrameInput(),
-                                     engine.GetDebugUI(),
-                                     world.GetResource<ezse::PhysicsScene>(),
-                                     engine.GetDebugDraw());
+    world.AddSystem<ShapeCastSystem>(
+        ezse::PresentationGroup::Update, ezse::MakeSignature<ezse::Transform, CameraController>(),
+        engine.GetFrameInput(), engine.GetDebugUI(), world.GetResource<ezse::PhysicsScene>(),
+        engine.GetDebugDraw());
     engine.GetColliderDraw().SetEnabled(true);
     // Shows the shapes of DebugDraw; the DebugDrawSystem of the Engine draws them.
-    world.AddSystem<DebugShapesSystem>(ezse::PresentationGroup::Update,
-                                       ezse::MakeSignature<>(),
-                                       engine.GetDebugDraw(),
-                                       orangeCube,
-                                       lamp);
+    world.AddSystem<DebugShapesSystem>(ezse::PresentationGroup::Update, ezse::MakeSignature<>(),
+                                       engine.GetDebugDraw(), orangeCube, lamp);
     // The camera, the lights and drawing are added by the Engine itself
     // (PresentationGroup::Render).
 
@@ -613,8 +589,7 @@ int main(int argc, char* argv[]) {
     } else {
         ezse::World& world = engine->GetWorld();
         world.AddSystem<TickLogSystem>(ezse::SimulationGroup::Update,
-                                       ezse::MakeSignature<ezse::Transform, Spin>(),
-                                       *engine,
+                                       ezse::MakeSignature<ezse::Transform, Spin>(), *engine,
                                        c_ticksPerSecond);
     }
 

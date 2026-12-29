@@ -18,18 +18,18 @@ struct ClosestToOrigin {
 
 // The closest points of the cores of two shapes, found by GJK.
 struct CoreDistance {
-    Vec3 pointA;     // on the core of a
-    Vec3 pointB;     // on the core of b
-    int iterations;  // how many support points GJK asked for
+    Vec3 pointA;    // on the core of a
+    Vec3 pointB;    // on the core of b
+    int iterations; // how many support points GJK asked for
 };
 
 // Where the cores of two shapes first come within the sum of their radii, when a moves along
 // direction, found by GJK along a ray.
 struct CoreCast {
-    float distance;  // how far a moved, in meters
-    Vec3 pointA;     // on the core of a, at its place after moving
-    Vec3 pointB;     // on the core of b
-    int iterations;  // how many support points GJK asked for
+    float distance; // how far a moved, in meters
+    Vec3 pointA;    // on the core of a, at its place after moving
+    Vec3 pointB;    // on the core of b
+    int iterations; // how many support points GJK asked for
 };
 
 ClosestToOrigin ClosestOnSegment(const Vec3& a, const Vec3& b);

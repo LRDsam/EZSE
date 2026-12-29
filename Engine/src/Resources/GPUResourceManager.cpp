@@ -72,8 +72,8 @@ constexpr int c_fallbackSquareSize = 8;
 
 Image MakeFallbackImage() {
     Image image{.width = c_fallbackTextureSize, .height = c_fallbackTextureSize};
-    image.pixels.reserve(static_cast<std::size_t>(c_fallbackTextureSize) *
-                         c_fallbackTextureSize * 4);
+    image.pixels.reserve(static_cast<std::size_t>(c_fallbackTextureSize) * c_fallbackTextureSize *
+                         4);
     for (int y = 0; y < c_fallbackTextureSize; ++y) {
         for (int x = 0; x < c_fallbackTextureSize; ++x) {
             const bool magenta = (x / c_fallbackSquareSize + y / c_fallbackSquareSize) % 2 == 0;
@@ -86,8 +86,8 @@ Image MakeFallbackImage() {
 
 } // namespace
 
-GPUResourceManager::GPUResourceManager(Renderer& renderer, const VirtualFileSystem& fileSystem) :
-    m_renderer(renderer), m_fileSystem(fileSystem) {
+GPUResourceManager::GPUResourceManager(Renderer& renderer, const VirtualFileSystem& fileSystem)
+    : m_renderer(renderer), m_fileSystem(fileSystem) {
     // Our own data without input from outside: a failure here is a bug in the engine.
     const std::optional<MeshData> cube = ParseObj(c_fallbackCubeObj);
     EZSE_ASSERT(cube.has_value(), "The fallback cube does not parse");
@@ -199,7 +199,7 @@ void GPUResourceManager::UnloadTexture(TextureHandle texture) {
 }
 
 ShaderHandle GPUResourceManager::LoadShader(std::string_view vertexPath,
-                                         std::string_view fragmentPath) {
+                                            std::string_view fragmentPath) {
     // '|' is not allowed in a virtual path, so two different pairs never give the same key.
     const std::string key = std::string(vertexPath) + '|' + std::string(fragmentPath);
     ShaderHandle shader = m_shaders.Acquire(key);
@@ -243,7 +243,7 @@ TextureHandle GPUResourceManager::UseFallbackTexture(std::string_view path) cons
 }
 
 ShaderHandle GPUResourceManager::UseFallbackShader(std::string_view vertexPath,
-                                                std::string_view fragmentPath) const {
+                                                   std::string_view fragmentPath) const {
     LogWarn("Using the fallback shader for '{}|{}'", vertexPath, fragmentPath);
     return m_fallbackShader;
 }

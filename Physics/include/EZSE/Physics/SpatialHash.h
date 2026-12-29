@@ -62,18 +62,18 @@ private:
 
     // What the hash knows about one id.
     struct Entry {
-        Aabb bounds;              // for the overlap test in Query
-        CellRange cells;          // where the id is, so Move and Remove only touch these cells
-        bool inserted = false;    // false before Insert and after Remove
+        Aabb bounds;           // for the overlap test in Query
+        CellRange cells;       // where the id is, so Move and Remove only touch these cells
+        bool inserted = false; // false before Insert and after Remove
     };
 
     float m_cellSize = 0.0f;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> m_cells; // key: KeyOf(cell)
-    std::vector<Entry> m_entries; // index: id
+    std::vector<Entry> m_entries;                                          // index: id
 
-    Cell CellOf(const Vec3& position) const;            // floor(position / m_cellSize) per axis
-    CellRange CellsOf(const Aabb& bounds) const;        // CellOf(min) and CellOf(max)
-    static std::uint64_t KeyOf(const Cell& cell);       // 21 bits per axis in one number
+    Cell CellOf(const Vec3& position) const;      // floor(position / m_cellSize) per axis
+    CellRange CellsOf(const Aabb& bounds) const;  // CellOf(min) and CellOf(max)
+    static std::uint64_t KeyOf(const Cell& cell); // 21 bits per axis in one number
     void AddToCells(std::uint32_t id, const CellRange& cells);
     void RemoveFromCells(std::uint32_t id, const CellRange& cells);
 };
@@ -104,7 +104,7 @@ private:
     RayWalk(const SpatialHash& hash, const Ray& ray, float maxDistance);
 
     static void StartAxis(float origin, float direction, std::int32_t cell, float cellSize,
-                   std::int32_t& step, float& nextBoundary, float& boundaryDistance);
+                          std::int32_t& step, float& nextBoundary, float& boundaryDistance);
 
     const SpatialHash* m_hash = nullptr;
     Cell m_cell;                  // the cell Next looks at

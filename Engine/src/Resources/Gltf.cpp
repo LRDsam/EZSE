@@ -19,7 +19,9 @@ namespace {
 
 // Frees the data of cgltf when the unique_ptr that holds it goes away.
 struct DataCloser {
-    void operator()(cgltf_data* data) const { cgltf_free(data); }
+    void operator()(cgltf_data* data) const {
+        cgltf_free(data);
+    }
 };
 
 // How far two floats from a file may differ and still count as the same: Blender writes values
@@ -41,7 +43,7 @@ bool IsNoTurn(const Quat& rotation) {
 // parentWorld is the transform of the parent in the world; for a node without a parent it is the
 // default Transform. Returns false, after logging why, if a node cannot be placed.
 bool AddNode(const cgltf_data& data, const cgltf_node& node, const Transform& parentWorld,
-    SceneData& scene) {
+             SceneData& scene) {
     const char* name = node.name != nullptr ? node.name : "";
     // A matrix may hold a shear or a mirror that a Transform cannot take apart into position,
     // rotation and scale; Blender always writes translation, rotation and scale.
@@ -61,7 +63,8 @@ bool AddNode(const cgltf_data& data, const cgltf_node& node, const Transform& pa
     // is an approximation without the shear.
     if (!IsUniform(parentWorld.scale) && !IsNoTurn(localTransform.rotation)) {
         LogWarn("glTF node '{}' is turned under a parent that is scaled unevenly; it is placed "
-            "without the shear that gives", name);
+                "without the shear that gives",
+                name);
     }
 
     // The parent applied to the child: the scales multiplied per axis, the child's turn followed
@@ -70,7 +73,8 @@ bool AddNode(const cgltf_data& data, const cgltf_node& node, const Transform& pa
     Transform world;
     world.scale = Scale(parentWorld.scale, localTransform.scale);
     world.rotation = parentWorld.rotation * localTransform.rotation;
-    world.position = parentWorld.position +
+    world.position =
+        parentWorld.position +
         Rotate(parentWorld.rotation, Scale(parentWorld.scale, localTransform.position));
 
     // Empty nodes, cameras and lights only place their children; only a node with a mesh is kept.
@@ -123,7 +127,7 @@ std::optional<SceneData> ParseGltf(std::span<const std::uint8_t> fileBytes) {
     result = cgltf_load_buffers(&options, data.get(), nullptr);
     if (result != cgltf_result_success) {
         LogError("Failed to load the buffers of the glTF file (cgltf_result {})",
-            static_cast<int>(result));
+                 static_cast<int>(result));
         return std::nullopt;
     }
 
@@ -160,17 +164,18 @@ std::optional<SceneData> ParseGltf(std::span<const std::uint8_t> fileBytes) {
             // rest of the mesh can still be drawn.
             if (cgltfPrim->type != cgltf_primitive_type_triangles) {
                 LogWarn("Skipping a primitive of glTF mesh {} that is not a list of triangles "
-                    "(cgltf_primitive_type {})", i, static_cast<int>(cgltfPrim->type));
+                        "(cgltf_primitive_type {})",
+                        i, static_cast<int>(cgltfPrim->type));
                 continue;
             }
 
             // The last argument is the set index: the 0 of TEXCOORD_0.
-            const cgltf_accessor* posAccessor = cgltf_find_accessor(cgltfPrim,
-                cgltf_attribute_type_position, 0);
-            const cgltf_accessor* normalAccessor = cgltf_find_accessor(cgltfPrim,
-                cgltf_attribute_type_normal, 0);
-            const cgltf_accessor* texAccessor = cgltf_find_accessor(cgltfPrim,
-                cgltf_attribute_type_texcoord, 0);
+            const cgltf_accessor* posAccessor =
+                cgltf_find_accessor(cgltfPrim, cgltf_attribute_type_position, 0);
+            const cgltf_accessor* normalAccessor =
+                cgltf_find_accessor(cgltfPrim, cgltf_attribute_type_normal, 0);
+            const cgltf_accessor* texAccessor =
+                cgltf_find_accessor(cgltfPrim, cgltf_attribute_type_texcoord, 0);
             if (posAccessor == nullptr || normalAccessor == nullptr) {
                 LogError("A primitive of glTF mesh {} has no POSITION or NORMAL", i);
                 return std::nullopt;
@@ -187,8 +192,8 @@ std::optional<SceneData> ParseGltf(std::span<const std::uint8_t> fileBytes) {
             submesh.mesh.vertices.resize(posAccessor->count);
             for (cgltf_size v = 0; v < posAccessor->count; ++v) {
                 Vertex& vertex = submesh.mesh.vertices[v];
-                bool read = cgltf_accessor_read_float(posAccessor, v, vertex.position, 3)
-                    && cgltf_accessor_read_float(normalAccessor, v, vertex.normal, 3);
+                bool read = cgltf_accessor_read_float(posAccessor, v, vertex.position, 3) &&
+                            cgltf_accessor_read_float(normalAccessor, v, vertex.normal, 3);
                 if (texAccessor != nullptr) {
                     read = read && cgltf_accessor_read_float(texAccessor, v, vertex.uv, 2);
                     // glTF puts (0, 0) at the top left of a texture, Vertex at the bottom left.

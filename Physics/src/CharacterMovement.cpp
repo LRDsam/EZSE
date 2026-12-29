@@ -51,8 +51,8 @@ std::optional<Vec3> FindGroundNormal(const PhysicsScene& scene, const RaycastHit
         return std::nullopt;
     }
 
-    const Vec3 origin = hit.point - Normalize(outward) * c_edgeProbeInset +
-                        Vec3::Up * c_edgeProbeHeight;
+    const Vec3 origin =
+        hit.point - Normalize(outward) * c_edgeProbeInset + Vec3::Up * c_edgeProbeHeight;
     const std::optional<RaycastHit> surface = scene.Raycast(
         Ray{.origin = origin, .direction = Vec3::Down}, 2.0f * c_edgeProbeHeight, filter);
     // At distance 0 the ray starts inside a shape, such as a very steep slope: not an edge.
@@ -65,17 +65,17 @@ std::optional<Vec3> FindGroundNormal(const PhysicsScene& scene, const RaycastHit
 
 // What SlideMove did.
 struct SlideResult {
-    Vec3 movement;  // how far the capsule actually moved
-    Vec3 velocity;  // the velocity without the parts that went into what it hit
+    Vec3 movement;        // how far the capsule actually moved
+    Vec3 velocity;        // the velocity without the parts that went into what it hit
     bool blocked = false; // whether it hit something too steep to walk on
 };
 
 // Sweeps capsule by displacement through scene and slides along what it hits, up to
 // maxIterations sweeps. velocity loses the same parts as the displacement, except on the ground to
 // a slope it can walk on. grounded makes a slope too steep to walk on a wall.
-SlideResult SlideMove(const PhysicsScene& scene, const Capsule& capsule,
-                      const Vec3& displacement, const Vec3& velocity, bool grounded,
-                      const CharacterMoveSettings& settings, const QueryFilter& filter) {
+SlideResult SlideMove(const PhysicsScene& scene, const Capsule& capsule, const Vec3& displacement,
+                      const Vec3& velocity, bool grounded, const CharacterMoveSettings& settings,
+                      const QueryFilter& filter) {
     SlideResult result{.movement = {}, .velocity = velocity};
     Vec3 remaining = displacement;
     Capsule moved = capsule;
@@ -156,8 +156,8 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
     // and back down onto the step.
     if (grounded && slide.blocked) {
         // Up: a sweep, so a ceiling lower than a step keeps the capsule below it.
-        const std::optional<RaycastHit> ceilingHit = scene.ShapeCast(
-            capsule, Vec3::Up, settings.maxStepHeight + settings.skinWidth, filter);
+        const std::optional<RaycastHit> ceilingHit =
+            scene.ShapeCast(capsule, Vec3::Up, settings.maxStepHeight + settings.skinWidth, filter);
         float rise = 0.0f;
         if (ceilingHit) {
             rise = std::max(ceilingHit->distance - settings.skinWidth, 0.0f);
@@ -169,8 +169,8 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
         capsuleUp.center.y += rise;
 
         // Forward: the whole move again, from the raised capsule.
-        const SlideResult stepSlide = SlideMove(scene, capsuleUp, velocity * deltaTime, velocity,
-                                                grounded, settings, filter);
+        const SlideResult stepSlide =
+            SlideMove(scene, capsuleUp, velocity * deltaTime, velocity, grounded, settings, filter);
 
         // Down: as far as it went up, to land on the step.
         capsuleUp.center = capsuleUp.center + stepSlide.movement;
@@ -185,8 +185,7 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
             FindGroundNormal(scene, *stepHitDown, maxLandingHeight, settings, filter) &&
             HorizontalLength(stepSlide.movement) > HorizontalLength(slide.movement)) {
             const float drop = std::max(stepHitDown->distance - settings.skinWidth, 0.0f);
-            result.movement =
-                Vec3::Up * rise + stepSlide.movement + Vec3::Down * drop;
+            result.movement = Vec3::Up * rise + stepSlide.movement + Vec3::Down * drop;
             result.velocity = stepSlide.velocity;
         }
     }
@@ -209,8 +208,8 @@ CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& caps
     // ground is still within reach of the probe.
     std::optional<Vec3> groundNormal;
     if (grounded) {
-        groundNormal = FindGroundNormal(scene, *groundHit, bottom + settings.maxStepHeight,
-                                        settings, filter);
+        groundNormal =
+            FindGroundNormal(scene, *groundHit, bottom + settings.maxStepHeight, settings, filter);
     } else if (IsWalkable(groundHit->normal, settings.maxSlopeAngle) &&
                Dot(result.velocity, groundHit->normal) <= c_leavingTolerance) {
         groundNormal = groundHit->normal;

@@ -19,12 +19,10 @@ std::optional<ShapeDistance> ComputeDistance(const Shape& a, const Shape& b) {
     // surface points pass each other, and the distance below 0 is the depth.
     const float radiusA = ConvexRadius(a);
     const float radiusB = ConvexRadius(b);
-    return ShapeDistance{
-        .pointA = cores->pointA - normal * radiusA,
-        .pointB = cores->pointB + normal * radiusB,
-        .normal = normal,
-        .distance = coreDistance - radiusA - radiusB
-    };
+    return ShapeDistance{.pointA = cores->pointA - normal * radiusA,
+                         .pointB = cores->pointB + normal * radiusB,
+                         .normal = normal,
+                         .distance = coreDistance - radiusA - radiusB};
 }
 
 } // namespace ezse

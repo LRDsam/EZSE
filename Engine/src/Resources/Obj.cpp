@@ -23,9 +23,9 @@ struct ObjCorner {
 
 struct ObjCornerHash {
     std::size_t operator()(const ObjCorner& corner) const {
-        return static_cast<std::size_t>(corner.position) * 73856093u
-            ^ static_cast<std::size_t>(corner.uv) * 19349663u
-            ^ static_cast<std::size_t>(corner.normal) * 83492791u;
+        return static_cast<std::size_t>(corner.position) * 73856093u ^
+               static_cast<std::size_t>(corner.uv) * 19349663u ^
+               static_cast<std::size_t>(corner.normal) * 83492791u;
     }
 };
 
@@ -159,11 +159,11 @@ std::optional<MeshData> ParseObj(std::string_view text) {
                     return std::nullopt;
                 }
                 // OBJ indices start at 1 and may only refer to what has already been read.
-                if (corner.position == 0 || corner.position > positions.size() ||
-                    corner.uv == 0 || corner.uv > uvs.size() ||
-                    corner.normal == 0 || corner.normal > normals.size()) {
-                    LogError("Failed to parse OBJ line {}: index out of range in '{}'",
-                        lineNumber, token);
+                if (corner.position == 0 || corner.position > positions.size() || corner.uv == 0 ||
+                    corner.uv > uvs.size() || corner.normal == 0 ||
+                    corner.normal > normals.size()) {
+                    LogError("Failed to parse OBJ line {}: index out of range in '{}'", lineNumber,
+                             token);
                     return std::nullopt;
                 }
 
@@ -199,7 +199,7 @@ std::optional<MeshData> ParseObj(std::string_view text) {
             }
             if (cornerCount < 3) {
                 LogError("Failed to parse OBJ line {}: a face needs at least 3 corners in '{}'",
-                    lineNumber, fullLine);
+                         lineNumber, fullLine);
                 return std::nullopt;
             }
         }

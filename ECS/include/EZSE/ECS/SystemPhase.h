@@ -9,8 +9,8 @@ namespace ezse {
 // within its phase is set by its group (SimulationGroup or PresentationGroup below).
 // When adding a phase, also raise c_systemPhaseCount below.
 enum class SystemPhase {
-    Simulation,   // the rules of the game; on a fixed tick, the same on client and server
-    Presentation  // drawing, camera, UI; once per frame, never on a server
+    Simulation,  // the rules of the game; on a fixed tick, the same on client and server
+    Presentation // drawing, camera, UI; once per frame, never on a server
 };
 
 inline constexpr std::size_t c_systemPhaseCount = 2;

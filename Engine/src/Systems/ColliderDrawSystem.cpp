@@ -25,21 +25,16 @@ void ColliderDrawSystem::Update(World& world, float) {
     const float margin = 0.02f;
 
     for (const Entity entity : GetEntities()) {
-        const Shape shape = WorldShape(world.GetComponent<Collider>(entity),
-                                                   world.GetComponent<Transform>(entity));
+        const Shape shape =
+            WorldShape(world.GetComponent<Collider>(entity), world.GetComponent<Transform>(entity));
         if (const Sphere* sphere = std::get_if<Sphere>(&shape)) {
             m_debugDraw.DrawSphere(sphere->center, sphere->radius + margin, color);
         } else if (const Box* box = std::get_if<Box>(&shape)) {
-            m_debugDraw.DrawBox(box->center,
-                                box->halfExtents + Vec3{margin, margin, margin},
-                                box->rotation,
-                                color);
+            m_debugDraw.DrawBox(box->center, box->halfExtents + Vec3{margin, margin, margin},
+                                box->rotation, color);
         } else if (const Capsule* capsule = std::get_if<Capsule>(&shape)) {
-            m_debugDraw.DrawCapsule(capsule->center,
-                                    capsule->halfHeight,
-                                    capsule->radius + margin,
-                                    capsule->rotation,
-                                    color);
+            m_debugDraw.DrawCapsule(capsule->center, capsule->halfHeight, capsule->radius + margin,
+                                    capsule->rotation, color);
         }
     }
 }

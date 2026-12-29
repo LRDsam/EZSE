@@ -42,7 +42,9 @@ public:
     TemporaryDirectory(const TemporaryDirectory&) = delete;
     TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
 
-    const std::filesystem::path& Path() const { return m_path; }
+    const std::filesystem::path& Path() const {
+        return m_path;
+    }
 
     // Writes a file at a path relative to this directory, making the directories on the way.
     void Write(const std::filesystem::path& relativePath, std::string_view content) const {

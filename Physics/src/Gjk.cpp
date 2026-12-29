@@ -240,20 +240,17 @@ std::optional<CoreDistance> ComputeCoreDistance(const Shape& a, const Shape& b) 
 
         ClosestToOrigin closest;
         switch (simplexCount) {
-        case 2:
-            closest = ClosestOnSegment(simplex[0].w, simplex[1].w);
-            break;
-        case 3:
-            closest = ClosestOnTriangle(simplex[0].w, simplex[1].w, simplex[2].w);
-            break;
-        case 4:
-            closest = ClosestOnTetrahedron(simplex[0].w, simplex[1].w, simplex[2].w, simplex[3].w);
-            // The origin lies inside the tetrahedron, so inside a - b: the cores overlap.
-            if (closest.weights[0] > 0.0f && closest.weights[1] > 0.0f &&
-                closest.weights[2] > 0.0f && closest.weights[3] > 0.0f) {
-                return std::nullopt;
-            }
-            break;
+            case 2: closest = ClosestOnSegment(simplex[0].w, simplex[1].w); break;
+            case 3: closest = ClosestOnTriangle(simplex[0].w, simplex[1].w, simplex[2].w); break;
+            case 4:
+                closest =
+                    ClosestOnTetrahedron(simplex[0].w, simplex[1].w, simplex[2].w, simplex[3].w);
+                // The origin lies inside the tetrahedron, so inside a - b: the cores overlap.
+                if (closest.weights[0] > 0.0f && closest.weights[1] > 0.0f &&
+                    closest.weights[2] > 0.0f && closest.weights[3] > 0.0f) {
+                    return std::nullopt;
+                }
+                break;
         }
 
         // In exact numbers v only gets closer; when it does not, rounding made this round
@@ -349,19 +346,17 @@ std::optional<CoreCast> CastCores(const Shape& a, const Vec3& direction, float m
         const Vec3 offset = direction * coreCast.distance;
         ClosestToOrigin closest;
         switch (simplexCount) {
-        case 2:
-            closest = ClosestOnSegment(simplex[0].w + offset, simplex[1].w + offset);
-            break;
-        case 3:
-            closest = ClosestOnTriangle(simplex[0].w + offset, simplex[1].w + offset,
-                                        simplex[2].w + offset);
-            break;
-        case 4:
-            // With the origin inside, the cores overlap here: closest is then the origin with all
-            // four weights above 0, and the test at the end of the round gives the hit.
-            closest = ClosestOnTetrahedron(simplex[0].w + offset, simplex[1].w + offset,
-                                           simplex[2].w + offset, simplex[3].w + offset);
-            break;
+            case 2: closest = ClosestOnSegment(simplex[0].w + offset, simplex[1].w + offset); break;
+            case 3:
+                closest = ClosestOnTriangle(simplex[0].w + offset, simplex[1].w + offset,
+                                            simplex[2].w + offset);
+                break;
+            case 4:
+                // With the origin inside, the cores overlap here: closest is then the origin with
+                // all four weights above 0, and the test at the end of the round gives the hit.
+                closest = ClosestOnTetrahedron(simplex[0].w + offset, simplex[1].w + offset,
+                                               simplex[2].w + offset, simplex[3].w + offset);
+                break;
         }
 
         // As in ComputeCoreDistance, but only while a stays where it was: after moving, v belongs

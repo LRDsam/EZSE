@@ -84,17 +84,15 @@ std::optional<RaycastHit> PhysicsScene::ShapeCast(const Shape& shape, const Vec3
                                                   const QueryFilter& filter) const {
     const float directionLength = Length(direction);
     EZSE_ASSERT(directionLength > 1.0f - c_lengthTolerance &&
-                directionLength < 1.0f + c_lengthTolerance,
+                    directionLength < 1.0f + c_lengthTolerance,
                 "direction needs to have length 1");
     EZSE_ASSERT(std::isfinite(maxDistance), "maxDistance needs to be finite");
 
     // Everything the shape passes lies within its bounds at the start and at the end together.
     // A character moves less than a meter per tick, so that is one cell or a few.
     const Aabb beginBounds = ComputeBounds(shape);
-    const Aabb endBounds{
-        .min = beginBounds.min + direction * maxDistance,
-        .max = beginBounds.max + direction * maxDistance
-    };
+    const Aabb endBounds{.min = beginBounds.min + direction * maxDistance,
+                         .max = beginBounds.max + direction * maxDistance};
     const Aabb bounds = Merge(beginBounds, endBounds);
     std::vector<std::uint32_t> ids;
     m_hash.Query(bounds, ids);
@@ -124,12 +122,10 @@ std::optional<RaycastHit> PhysicsScene::ShapeCast(const Shape& shape, const Vec3
                 continue;
             }
             // Nothing can be nearer than distance 0.
-            return RaycastHit{
-                .entity = slot.entity,
-                .point = start->pointB,
-                .normal = start->normal,
-                .distance = 0.0f
-            };
+            return RaycastHit{.entity = slot.entity,
+                              .point = start->pointB,
+                              .normal = start->normal,
+                              .distance = 0.0f};
         }
 
         if (nearest && cast->distance >= nearest->distance) {
@@ -138,12 +134,10 @@ std::optional<RaycastHit> PhysicsScene::ShapeCast(const Shape& shape, const Vec3
         // The cores are the radii apart here, so the direction between them is reliable. The
         // point lies on the surface of the shape that was hit: its core plus its own radius.
         const Vec3 normal = Normalize(cast->pointA - cast->pointB);
-        nearest = RaycastHit{
-            .entity = slot.entity,
-            .point = cast->pointB + normal * ConvexRadius(slot.shape),
-            .normal = normal,
-            .distance = cast->distance
-        };
+        nearest = RaycastHit{.entity = slot.entity,
+                             .point = cast->pointB + normal * ConvexRadius(slot.shape),
+                             .normal = normal,
+                             .distance = cast->distance};
     }
     return nearest;
 }

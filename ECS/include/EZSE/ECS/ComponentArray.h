@@ -38,8 +38,8 @@ public:
 
 private:
     std::vector<T> m_components;
-    std::vector<Entity> m_entities;       // the entity of each component, at the same place
-    std::vector<std::uint32_t> m_sparse;  // index: id - 1, value: place plus one, 0 = none
+    std::vector<Entity> m_entities;      // the entity of each component, at the same place
+    std::vector<std::uint32_t> m_sparse; // index: id - 1, value: place plus one, 0 = none
 };
 
 template <typename T>
@@ -78,10 +78,8 @@ void ComponentArray<T>::Remove(Entity entity) {
 
 template <typename T>
 bool ComponentArray<T>::Has(Entity entity) const {
-    return entity.id != 0 &&
-        entity.id <= m_sparse.size() &&
-        m_sparse[entity.id - 1] != 0 &&
-        m_entities[m_sparse[entity.id - 1] - 1] == entity;
+    return entity.id != 0 && entity.id <= m_sparse.size() && m_sparse[entity.id - 1] != 0 &&
+           m_entities[m_sparse[entity.id - 1] - 1] == entity;
 }
 
 template <typename T>

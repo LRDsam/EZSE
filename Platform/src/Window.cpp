@@ -55,10 +55,10 @@ Key ToKey(int glfwKey) {
 
 MouseButton ToMouseButton(int glfwMouseButton) {
     switch (glfwMouseButton) {
-        case GLFW_MOUSE_BUTTON_LEFT:    return MouseButton::Left;
-        case GLFW_MOUSE_BUTTON_RIGHT:   return MouseButton::Right;
-        case GLFW_MOUSE_BUTTON_MIDDLE:  return MouseButton::Middle;
-        default:                        return MouseButton::Unknown;
+        case GLFW_MOUSE_BUTTON_LEFT:   return MouseButton::Left;
+        case GLFW_MOUSE_BUTTON_RIGHT:  return MouseButton::Right;
+        case GLFW_MOUSE_BUTTON_MIDDLE: return MouseButton::Middle;
+        default:                       return MouseButton::Unknown;
     }
 }
 
@@ -163,11 +163,9 @@ bool Window::IsMouseButtonDown(MouseButton button) const {
 }
 
 void Window::SetCursorCaptured(bool captured) {
-    glfwSetInputMode(m_handle, GLFW_CURSOR,
-        captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    glfwSetInputMode(m_handle, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
     if (glfwRawMouseMotionSupported()) {
-        glfwSetInputMode(m_handle, GLFW_RAW_MOUSE_MOTION,
-            captured ? GLFW_TRUE : GLFW_FALSE);
+        glfwSetInputMode(m_handle, GLFW_RAW_MOUSE_MOTION, captured ? GLFW_TRUE : GLFW_FALSE);
     }
     glfwGetCursorPos(m_handle, &m_lastCursorX, &m_lastCursorY);
 }

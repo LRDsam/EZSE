@@ -69,10 +69,8 @@ struct TickStats {
 void LogTickStats(const TickStats& stats) {
     using Milliseconds = std::chrono::duration<float, std::milli>;
     LogInfo("Ticks {} | slowest tick {:.2f} ms | latest wake {:.2f} ms | over budget {}",
-            stats.ticks,
-            Milliseconds(stats.slowestTick).count(),
-            Milliseconds(stats.latestWake).count(),
-            stats.overBudget);
+            stats.ticks, Milliseconds(stats.slowestTick).count(),
+            Milliseconds(stats.latestWake).count(), stats.overBudget);
 }
 
 } // namespace
@@ -123,14 +121,14 @@ std::unique_ptr<Engine> Engine::Create(const EngineDesc& desc) {
 
 Engine::Engine(std::unique_ptr<Window> window, std::unique_ptr<Renderer> renderer,
                const EngineDesc& desc)
-    : m_window(std::move(window)),
-      m_renderer(std::move(renderer)),
+    : m_window(std::move(window)), m_renderer(std::move(renderer)),
       // m_window is declared before m_debugDraw, so it is already set here; the parameter window
       // is not: it was moved into m_window.
       m_debugDraw(m_window != nullptr),
       // Create has checked that ticksPerSecond is higher than 0.
-      m_tickDuration(std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                         std::chrono::seconds{1}) / desc.ticksPerSecond),
+      m_tickDuration(
+          std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::seconds{1}) /
+          desc.ticksPerSecond),
       // m_tickDuration is declared before m_simulationTime, so it is already set here.
       m_simulationTime{.tickSeconds = std::chrono::duration<float>(m_tickDuration).count()} {
     if (!IsHeadless()) {
@@ -153,8 +151,7 @@ Engine::Engine(std::unique_ptr<Window> window, std::unique_ptr<Renderer> rendere
     // resources, so the system can keep a reference to the scene.
     PhysicsScene& physicsScene = m_world.AddResource<PhysicsScene>(desc.physicsCellSize);
     m_world.AddSystem<PhysicsSyncSystem>(SimulationGroup::PreUpdate,
-                                         MakeSignature<Transform, Collider>(),
-                                         physicsScene);
+                                         MakeSignature<Transform, Collider>(), physicsScene);
     if (!IsHeadless()) {
         InitPresentation(desc);
     }
@@ -251,32 +248,23 @@ DebugDraw& Engine::GetDebugDraw() {
 void Engine::InitPresentation(const EngineDesc& desc) {
     // In the simulation, because it shows the state of a tick: after the PhysicsSyncSystem, which
     // the constructor has already added to this group.
-    m_colliderDraw = &m_world.AddSystem<ColliderDrawSystem>(SimulationGroup::PreUpdate,
-                                                            MakeSignature<Transform, Collider>(),
-                                                            m_debugDraw);
+    m_colliderDraw = &m_world.AddSystem<ColliderDrawSystem>(
+        SimulationGroup::PreUpdate, MakeSignature<Transform, Collider>(), m_debugDraw);
     // PostUpdate computes the WorldMatrix after the game changed this frame, before drawing.
-    m_world.AddSystem<WorldMatrixSystem>(PresentationGroup::PostUpdate,
-                                         MakeSignature<Transform>(),
+    m_world.AddSystem<WorldMatrixSystem>(PresentationGroup::PostUpdate, MakeSignature<Transform>(),
                                          m_simulationTime);
     // Render, in the order of adding: the camera and the lights first, because the RenderSystem
     // draws with what they hand to the Renderer in the same frame (the view, the lights and the
     // shadow matrix). The debug lines last, over the meshes, so the depth test can hide a line
     // behind a wall.
-    m_world.AddSystem<CameraSystem>(PresentationGroup::Render,
-                                    MakeSignature<WorldMatrix, Camera>(),
-                                    *m_window,
-                                    *m_renderer);
-    m_world.AddSystem<LightSystem>(PresentationGroup::Render,
-                                   MakeSignature<WorldMatrix, Light>(),
-                                   *m_renderer,
-                                   desc.shadowExtent);
+    m_world.AddSystem<CameraSystem>(PresentationGroup::Render, MakeSignature<WorldMatrix, Camera>(),
+                                    *m_window, *m_renderer);
+    m_world.AddSystem<LightSystem>(PresentationGroup::Render, MakeSignature<WorldMatrix, Light>(),
+                                   *m_renderer, desc.shadowExtent);
     m_world.AddSystem<RenderSystem>(PresentationGroup::Render,
-                                    MakeSignature<WorldMatrix, MeshRenderer>(),
-                                    *m_renderer,
+                                    MakeSignature<WorldMatrix, MeshRenderer>(), *m_renderer,
                                     desc.clearColor);
-    m_world.AddSystem<DebugDrawSystem>(PresentationGroup::Render,
-                                       MakeSignature<>(),
-                                       *m_renderer,
+    m_world.AddSystem<DebugDrawSystem>(PresentationGroup::Render, MakeSignature<>(), *m_renderer,
                                        m_debugDraw);
 
     ImGui::CreateContext();
@@ -286,10 +274,8 @@ void Engine::InitPresentation(const EngineDesc& desc) {
     m_renderer->InitDebugUI();
     // The init-captures belong to the lambda and keep their values between frames; mutable lets
     // it change them.
-    m_debugUI.AddPanel("Stats", [this,
-                                 windowStart = std::chrono::steady_clock::now(),
-                                 ticksAtStart = std::uint64_t{0},
-                                 measured = 0.0f](World&) mutable {
+    m_debugUI.AddPanel("Stats", [this, windowStart = std::chrono::steady_clock::now(),
+                                 ticksAtStart = std::uint64_t{0}, measured = 0.0f](World&) mutable {
         const float framerate = ImGui::GetIO().Framerate;
         ImGui::Text("%.2f ms (%.0f FPS)", 1000.0f / framerate, framerate);
 
@@ -303,15 +289,12 @@ void Engine::InitPresentation(const EngineDesc& desc) {
             ticksAtStart = m_simulationTime.tick;
         }
         const auto targetTicksPerSecond = std::chrono::seconds{1} / m_tickDuration;
-        ImGui::Text(
-            "Tick %llu (%.1f ticks/s, target %lld)",
-            static_cast<unsigned long long>(m_simulationTime.tick),
-            measured,
-            static_cast<long long>(targetTicksPerSecond));
+        ImGui::Text("Tick %llu (%.1f ticks/s, target %lld)",
+                    static_cast<unsigned long long>(m_simulationTime.tick), measured,
+                    static_cast<long long>(targetTicksPerSecond));
     });
-    m_debugUI.AddPanel("Shadow map", [&renderer = *m_renderer](World&) {
-        renderer.DrawShadowMapDebugUI();
-    });
+    m_debugUI.AddPanel("Shadow map",
+                       [&renderer = *m_renderer](World&) { renderer.DrawShadowMapDebugUI(); });
 }
 
 void Engine::RunWithWindow() {

@@ -153,9 +153,9 @@ void TestCameraView() {
     Check(NearlyEqual(view * ezse::ModelMatrix(camera), ezse::Mat4{}),
           "Camera view: the inverse undoes ModelMatrix of the same Transform");
 
-    Check(NearlyEqual(view * ezse::Vec4{2.0f, 1.0f, 3.0f, 1.0f},
-                      ezse::Vec4{0.0f, 0.0f, 0.0f, 1.0f}),
-          "Camera view: the camera position ends up in the origin");
+    Check(
+        NearlyEqual(view * ezse::Vec4{2.0f, 1.0f, 3.0f, 1.0f}, ezse::Vec4{0.0f, 0.0f, 0.0f, 1.0f}),
+        "Camera view: the camera position ends up in the origin");
 
     // A camera at (0, 0, 3) turned a quarter to the left looks along -X.
     // A point two units in front of it must end up on the -Z axis of the view.
@@ -222,21 +222,20 @@ void TestComponentDefaults() {
 // A PNG of 2 by 2 pixels, made by a script. In the file the top row is red, green and the
 // bottom row is blue, white (all fully opaque).
 const std::uint8_t c_testPng[] = {
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-    0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02,
-    0x08, 0x06, 0x00, 0x00, 0x00, 0x72, 0xB6, 0x0D, 0x24, 0x00, 0x00, 0x00,
-    0x12, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0xF8, 0xCF, 0xC0, 0xF0,
-    0x1F, 0x0C, 0x81, 0x34, 0x18, 0x00, 0x00, 0x49, 0xC8, 0x09, 0xF7, 0x03,
-    0xD9, 0x64, 0xF1, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-    0x42, 0x60, 0x82,
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+    0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x08, 0x06, 0x00, 0x00, 0x00, 0x72,
+    0xB6, 0x0D, 0x24, 0x00, 0x00, 0x00, 0x12, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0xF8,
+    0xCF, 0xC0, 0xF0, 0x1F, 0x0C, 0x81, 0x34, 0x18, 0x00, 0x00, 0x49, 0xC8, 0x09, 0xF7, 0x03,
+    0xD9, 0x64, 0xF1, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 };
 
 // The 4 bytes of the pixel at (column, row) of an Image; row 0 is the first row in memory.
-bool PixelIs(const ezse::Image& image, int column, int row,
-             std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha) {
+bool PixelIs(const ezse::Image& image, int column, int row, std::uint8_t red, std::uint8_t green,
+             std::uint8_t blue, std::uint8_t alpha) {
     const std::size_t index =
         (static_cast<std::size_t>(row) * static_cast<std::size_t>(image.width) +
-         static_cast<std::size_t>(column)) * 4;
+         static_cast<std::size_t>(column)) *
+        4;
     return image.pixels[index] == red && image.pixels[index + 1] == green &&
            image.pixels[index + 2] == blue && image.pixels[index + 3] == alpha;
 }
@@ -262,16 +261,15 @@ void TestDecodeImage() {
 }
 
 // The positions, uvs and normal of a square in the XY plane, facing +Z. A test adds the faces.
-constexpr std::string_view c_squareData =
-    "v -0.5 -0.5 0.0\n"
-    "v  0.5 -0.5 0.0\n"
-    "v  0.5  0.5 0.0\n"
-    "v -0.5  0.5 0.0\n"
-    "vt 0 0\n"
-    "vt 1 0\n"
-    "vt 1 1\n"
-    "vt 0 1\n"
-    "vn 0 0 1\n";
+constexpr std::string_view c_squareData = "v -0.5 -0.5 0.0\n"
+                                          "v  0.5 -0.5 0.0\n"
+                                          "v  0.5  0.5 0.0\n"
+                                          "v -0.5  0.5 0.0\n"
+                                          "vt 0 0\n"
+                                          "vt 1 0\n"
+                                          "vt 1 1\n"
+                                          "vt 0 1\n"
+                                          "vn 0 0 1\n";
 
 bool IndicesAre(const ezse::MeshData& mesh, const std::vector<std::uint32_t>& expected) {
     return mesh.indices == expected;
@@ -279,9 +277,8 @@ bool IndicesAre(const ezse::MeshData& mesh, const std::vector<std::uint32_t>& ex
 
 void TestParseObj() {
     // Two triangles share two corners: those become one Vertex each.
-    const std::string twoTriangles = std::string(c_squareData) +
-        "f 1/1/1 2/2/1 3/3/1\n"
-        "f 1/1/1 3/3/1 4/4/1\n";
+    const std::string twoTriangles = std::string(c_squareData) + "f 1/1/1 2/2/1 3/3/1\n"
+                                                                 "f 1/1/1 3/3/1 4/4/1\n";
     const std::optional<ezse::MeshData> square = ezse::ParseObj(twoTriangles);
     Check(square.has_value(), "ParseObj: a square of two triangles parses");
     if (square) {
@@ -290,8 +287,8 @@ void TestParseObj() {
         Check(IndicesAre(*square, {0, 1, 2, 0, 2, 3}), "ParseObj: the indices follow the faces");
         const ezse::Vertex& corner = square->vertices[2];
         Check(corner.position[0] == 0.5f && corner.position[1] == 0.5f &&
-                  corner.position[2] == 0.0f && corner.normal[2] == 1.0f &&
-                  corner.uv[0] == 1.0f && corner.uv[1] == 1.0f,
+                  corner.position[2] == 0.0f && corner.normal[2] == 1.0f && corner.uv[0] == 1.0f &&
+                  corner.uv[1] == 1.0f,
               "ParseObj: a vertex gets its position, normal and uv");
     }
 
@@ -324,7 +321,8 @@ void TestParseObj() {
 //   offset  72: TEXCOORD_0 3 x VEC2 float  (0, 0), (1, 0), (0, 1)
 //   offset  96: indices    3 x uint16      0, 1, 2, and two bytes of padding
 // Accessors 0 to 3 are those four; accessor 4 reads the texture coordinates as a VEC2 position.
-constexpr std::string_view c_gltfBufferAndAccessors = R"(
+constexpr std::string_view c_gltfBufferAndAccessors =
+    R"(
     "asset": {"version": "2.0"},
     "buffers": [{"byteLength": 104, "uri": ")"
     "data:application/octet-stream;base64,"
@@ -408,8 +406,7 @@ void TestParseGltf() {
         const ezse::SceneSubmesh& submesh = bare->meshes[0].submeshes[0];
         Check(IndicesAre(submesh.mesh, {0, 1, 2}),
               "ParseGltf: without indices they become 0, 1, 2");
-        Check(submesh.mesh.vertices.size() == 3 &&
-                  UvIs(submesh.mesh.vertices[1], 0.0f, 0.0f),
+        Check(submesh.mesh.vertices.size() == 3 && UvIs(submesh.mesh.vertices[1], 0.0f, 0.0f),
               "ParseGltf: without TEXCOORD_0 the uv is (0, 0)");
         Check(submesh.material == -1, "ParseGltf: without a material the index is -1");
     }
@@ -461,8 +458,8 @@ void TestParseGltfNodes() {
     // A parent moved to (1, 2, 3), turned 90 degrees around Y and scaled by 2, with a child one
     // step along its X axis, turned another 90 degrees around Y and squashed to half along X.
     // The rotation (0, 0.7071068, 0, 0.7071068) is 90 degrees around Y: it turns +X into -Z.
-    const std::optional<ezse::SceneData> stacked = ParseGltfText(MakeGltf(std::string(
-        c_gltfOneMesh) + R"(,
+    const std::optional<ezse::SceneData> stacked =
+        ParseGltfText(MakeGltf(std::string(c_gltfOneMesh) + R"(,
         "scene": 0,
         "scenes": [{"nodes": [0]}],
         "nodes": [
@@ -494,8 +491,8 @@ void TestParseGltfNodes() {
     }
 
     // An empty node only places its child; a root that the scene does not list is left out.
-    const std::optional<ezse::SceneData> empty = ParseGltfText(MakeGltf(std::string(
-        c_gltfOneMesh) + R"(,
+    const std::optional<ezse::SceneData> empty =
+        ParseGltfText(MakeGltf(std::string(c_gltfOneMesh) + R"(,
         "scene": 0,
         "scenes": [{"nodes": [0]}],
         "nodes": [
@@ -510,8 +507,8 @@ void TestParseGltfNodes() {
           "ParseGltf: only the nodes of the default scene are read");
 
     // Without "scene" every node without a parent is a root; a child is still read only once.
-    const std::optional<ezse::SceneData> noScene = ParseGltfText(MakeGltf(std::string(
-        c_gltfOneMesh) + R"(,
+    const std::optional<ezse::SceneData> noScene =
+        ParseGltfText(MakeGltf(std::string(c_gltfOneMesh) + R"(,
         "nodes": [
             {"name": "A", "mesh": 0, "children": [1]},
             {"name": "B", "mesh": 0},
@@ -522,8 +519,8 @@ void TestParseGltfNodes() {
           "ParseGltf: without a default scene all roots are read, each node once");
 
     std::cout << "(the next check logs a warning on purpose)\n";
-    const std::optional<ezse::SceneData> sheared = ParseGltfText(MakeGltf(std::string(
-        c_gltfOneMesh) + R"(,
+    const std::optional<ezse::SceneData> sheared =
+        ParseGltfText(MakeGltf(std::string(c_gltfOneMesh) + R"(,
         "nodes": [
             {"name": "Stretched", "children": [1], "scale": [2, 1, 1]},
             {"name": "Turned", "mesh": 0, "rotation": [0, 0.7071068, 0, 0.7071068]}
@@ -570,9 +567,9 @@ void TestLoadSceneData() {
     std::error_code error;
     std::filesystem::remove_all(directory, error);
     std::filesystem::create_directories(directory, error);
-    WriteTextFile(directory / "triangle.gltf",
-                  MakeGltf(std::string(c_gltfOneMesh) +
-                           R"(, "nodes": [{"name": "Triangle", "mesh": 0}])"));
+    WriteTextFile(
+        directory / "triangle.gltf",
+        MakeGltf(std::string(c_gltfOneMesh) + R"(, "nodes": [{"name": "Triangle", "mesh": 0}])"));
     WriteTextFile(directory / "broken.gltf", "{ this is not glTF");
 
     ezse::VirtualFileSystem fileSystem;
@@ -730,10 +727,8 @@ void TestWorldMatrixSystem() {
     world.RegisterComponent<ezse::PreviousTransform>();
     world.RegisterComponent<ezse::WorldMatrix>();
     ezse::SimulationTime time;
-    world.AddSystem<ezse::WorldMatrixSystem>(
-        ezse::PresentationGroup::PostUpdate,
-        ezse::MakeSignature<ezse::Transform>(),
-        time);
+    world.AddSystem<ezse::WorldMatrixSystem>(ezse::PresentationGroup::PostUpdate,
+                                             ezse::MakeSignature<ezse::Transform>(), time);
 
     const ezse::Entity plain = world.CreateEntity();
     world.AddComponent(plain, ezse::Transform{.position = {1.0f, 2.0f, 3.0f}});
@@ -790,8 +785,8 @@ void TestHeadlessEngine() {
     const ezse::Entity entity = world.CreateEntity();
     world.AddComponent(entity, ezse::Transform{});
     world.AddComponent(entity, ezse::WorldMatrix{});
-    Check(world.HasComponent<ezse::Transform>(entity) && world.HasComponent<ezse::WorldMatrix>(
-        entity),
+    Check(world.HasComponent<ezse::Transform>(entity) &&
+              world.HasComponent<ezse::WorldMatrix>(entity),
           "Headless Engine: the built-in components are registered");
 
     Check(ezse::Engine::Create({.window = std::nullopt, .ticksPerSecond = 0}) == nullptr,
@@ -821,7 +816,9 @@ public:
     explicit CountSystem(int& count) : count(count) {}
 
 protected:
-    void Update(ezse::World&, float) override { ++count; }
+    void Update(ezse::World&, float) override {
+        ++count;
+    }
 
 private:
     int& count;
@@ -861,9 +858,9 @@ void TestEngineStep() {
     engine->Step();
     Check(engine->GetSimulationTime().tick == 3 && deltaTimes.size() == 3,
           "Engine Step: three steps are three ticks, without real time passing");
-    Check(NearlyEqual(world.GetComponent<ezse::PreviousTransform>(entity).transform.position.x,
-                      2.0f),
-          "Engine Step: the previous state follows tick by tick");
+    Check(
+        NearlyEqual(world.GetComponent<ezse::PreviousTransform>(entity).transform.position.x, 2.0f),
+        "Engine Step: the previous state follows tick by tick");
 }
 
 // Calls Quit on the Engine once it has run the given number of ticks.
@@ -908,11 +905,11 @@ void TestHeadlessRun() {
 void TestWorldShape() {
     // The default Transform changes nothing.
     const ezse::Quat ownTurn = ezse::AxisAngle({1.0f, 0.0f, 0.0f}, 0.4f);
-    const ezse::Shape unchanged = ezse::WorldShape(
-        {.shape = ezse::Box{.center = {1.0f, 2.0f, 3.0f},
-                            .halfExtents = {0.5f, 1.0f, 2.0f},
-                            .rotation = ownTurn}},
-        ezse::Transform{});
+    const ezse::Shape unchanged =
+        ezse::WorldShape({.shape = ezse::Box{.center = {1.0f, 2.0f, 3.0f},
+                                             .halfExtents = {0.5f, 1.0f, 2.0f},
+                                             .rotation = ownTurn}},
+                         ezse::Transform{});
     const auto* unchangedBox = std::get_if<ezse::Box>(&unchanged);
     Check(unchangedBox && NearlyEqual(unchangedBox->center, {1.0f, 2.0f, 3.0f}) &&
               NearlyEqual(unchangedBox->halfExtents, {0.5f, 1.0f, 2.0f}) &&
@@ -998,18 +995,16 @@ void TestWorldShape() {
         }
         return true;
     };
-    const ezse::Quat turn =
-        ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
+    const ezse::Quat turn = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
     const ezse::Box straight{.center = {0.5f, -1.0f, 0.2f}, .halfExtents = {0.5f, 1.0f, 2.0f}};
-    Check(fitsMesh(straight, {.position = {1.0f, 2.0f, 3.0f},
-                              .rotation = turn,
-                              .scale = {2.0f, -0.5f, 1.5f}}),
-          "WorldShape: a box fits a mesh that is turned, mirrored and not scaled evenly");
+    Check(
+        fitsMesh(straight,
+                 {.position = {1.0f, 2.0f, 3.0f}, .rotation = turn, .scale = {2.0f, -0.5f, 1.5f}}),
+        "WorldShape: a box fits a mesh that is turned, mirrored and not scaled evenly");
     ezse::Box ownRotation = straight;
     ownRotation.rotation = ownTurn;
-    Check(fitsMesh(ownRotation, {.position = {1.0f, 2.0f, 3.0f},
-                                 .rotation = turn,
-                                 .scale = {2.0f, 2.0f, 2.0f}}),
+    Check(fitsMesh(ownRotation,
+                   {.position = {1.0f, 2.0f, 3.0f}, .rotation = turn, .scale = {2.0f, 2.0f, 2.0f}}),
           "WorldShape: a box with its own rotation fits a mesh that is turned and scaled evenly");
 }
 
@@ -1034,7 +1029,8 @@ void TestPhysicsSyncSystem() {
     tick();
     Check(!HitBelow(scene, 0.0f), "PhysicsSync: an entity without a Collider has no shape");
     world.AddComponent(entity, ball);
-    Check(!HitBelow(scene, 0.0f), "PhysicsSync: a new Collider does not count before the next tick");
+    Check(!HitBelow(scene, 0.0f),
+          "PhysicsSync: a new Collider does not count before the next tick");
     tick();
     const auto added = HitBelow(scene, 0.0f);
     Check(added && added->entity == entity && NearlyEqual(added->distance, 9.0f),
@@ -1047,8 +1043,7 @@ void TestPhysicsSyncSystem() {
     Check(!HitBelow(scene, 0.0f) && HitBelow(scene, 20.0f),
           "PhysicsSync: a move counts from the next tick");
 
-    world.GetComponent<ezse::Collider>(entity).shape =
-        ezse::Box{.halfExtents = {1.0f, 3.0f, 1.0f}};
+    world.GetComponent<ezse::Collider>(entity).shape = ezse::Box{.halfExtents = {1.0f, 3.0f, 1.0f}};
     tick();
     const auto changed = HitBelow(scene, 20.0f);
     Check(changed && NearlyEqual(changed->distance, 7.0f),
@@ -1068,9 +1063,8 @@ void TestPhysicsSyncSystem() {
     world.AddComponent(entity, ezse::Transform{});
     tick();
     world.RemoveComponent<ezse::Collider>(entity);
-    world.AddComponent(entity,
-                       ezse::Collider{.shape = ezse::Sphere{.center = {20.0f, 0.0f, 0.0f},
-                                                            .radius = 1.0f}});
+    world.AddComponent(entity, ezse::Collider{.shape = ezse::Sphere{.center = {20.0f, 0.0f, 0.0f},
+                                                                    .radius = 1.0f}});
     tick();
     Check(!HitBelow(scene, 0.0f) && HitBelow(scene, 20.0f),
           "PhysicsSync: a Collider replaced between two ticks leaves no old shape");
@@ -1169,8 +1163,8 @@ void TestEnginePhysics() {
     Check(!ezse::Engine::Create({.window = std::nullopt, .physicsCellSize = 0.0f}) &&
               !ezse::Engine::Create({.window = std::nullopt, .physicsCellSize = -1.0f}),
           "Engine physics: a cell size of 0 or lower is refused");
-    Check(!ezse::Engine::Create({.window = std::nullopt,
-                                 .physicsCellSize = std::numeric_limits<float>::quiet_NaN()}),
+    Check(!ezse::Engine::Create(
+              {.window = std::nullopt, .physicsCellSize = std::numeric_limits<float>::quiet_NaN()}),
           "Engine physics: a cell size that is not a number is refused");
 }
 
@@ -1265,8 +1259,7 @@ void TestTickInput() {
     runTick();
     Check(firstSees && !tick.WasPressed(ezse::MouseButton::Left),
           "Tick input: with two ticks in one frame only the first sees a press");
-    Check(tick.IsDown(ezse::MouseButton::Left),
-          "Tick input: a held button stays held over ticks");
+    Check(tick.IsDown(ezse::MouseButton::Left), "Tick input: a held button stays held over ticks");
 }
 
 void TestEngineInputHeadless() {
@@ -1407,9 +1400,9 @@ void TestDebugDraw() {
         bool allTurned = rotatedVertices.size() == 24 && straightVertices.size() == 24;
         for (std::size_t i = 0; allTurned && i < rotatedVertices.size(); ++i) {
             const ezse::Vec3 offset = straightVertices[i].position - center;
-            allTurned = NearlyEqual(rotatedVertices[i].position,
-                                    center + ezse::Rotate(rotation, offset)) &&
-                        NearlyEqual(rotatedVertices[i].color, green);
+            allTurned =
+                NearlyEqual(rotatedVertices[i].position, center + ezse::Rotate(rotation, offset)) &&
+                NearlyEqual(rotatedVertices[i].color, green);
         }
         Check(allTurned, "DebugDraw: a rotated box is the straight one turned around its center");
 
@@ -1438,8 +1431,7 @@ void TestDebugDraw() {
             const ezse::Vec3 offset = vertex.position - center;
             allOnTheSphere = allOnTheSphere && NearlyEqual(ezse::Length(offset), radius);
             allInARing = allInARing && (NearlyEqual(offset.x, 0.0f) ||
-                                        NearlyEqual(offset.y, 0.0f) ||
-                                        NearlyEqual(offset.z, 0.0f));
+                                        NearlyEqual(offset.y, 0.0f) || NearlyEqual(offset.z, 0.0f));
         }
         Check(allOnTheSphere, "DebugDraw: every end of a sphere line lies at the radius");
         Check(allInARing, "DebugDraw: every end of a sphere line lies in the plane of a ring");
@@ -1597,8 +1589,7 @@ void TestCharacterSlope() {
     const float angle = std::numbers::pi_v<float> / 6.0f;
     const ezse::Vec3 normal{-std::sin(angle), std::cos(angle), 0.0f};
     CharacterTest test({0.0f, 1.0f, 0.0f});
-    test.AddBox(normal * -0.5f, {20.0f, 0.5f, 20.0f},
-                ezse::AxisAngle({0.0f, 0.0f, 1.0f}, angle));
+    test.AddBox(normal * -0.5f, {20.0f, 0.5f, 20.0f}, ezse::AxisAngle({0.0f, 0.0f, 1.0f}, angle));
     test.Step(30);
     const float startHeight = test.Position().y;
     test.Velocity() = {3.0f, 0.0f, 0.0f};
@@ -1614,7 +1605,8 @@ void TestCharacterJump() {
     CharacterTest test({0.0f, 0.91f, 0.0f});
     test.AddBox({0.0f, -0.5f, 0.0f}, {20.0f, 0.5f, 20.0f});
     test.Step(1);
-    Check(test.Controller().grounded, "CharacterMovement: placed on the floor, it is on the ground");
+    Check(test.Controller().grounded,
+          "CharacterMovement: placed on the floor, it is on the ground");
 
     test.Velocity().y = 4.0f;
     test.Controller().grounded = false;
@@ -1640,8 +1632,8 @@ void TestColliderDrawSystem() {
     world.RegisterComponent<ezse::Collider>();
     ezse::DebugDraw debugDraw{true};
     ezse::ColliderDrawSystem& system = world.AddSystem<ezse::ColliderDrawSystem>(
-        ezse::SimulationGroup::PreUpdate,
-        ezse::MakeSignature<ezse::Transform, ezse::Collider>(), debugDraw);
+        ezse::SimulationGroup::PreUpdate, ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
+        debugDraw);
     Check(!system.IsEnabled(), "ColliderDraw: it is off by default");
     // Runs one tick and gives the lines it left.
     const auto tick = [&world, &debugDraw]() {
@@ -1769,13 +1761,12 @@ void TestLoadLevel() {
         const ezse::Vec3 position = world.GetComponent<ezse::Transform>(entity).position;
         const ezse::Box box = WorldBox(world, entity);
         if (NearlyEqual(position, {5.0f, 0.0f, 0.0f})) {
-            foundTurned = IsTriangleBox(
-                box, {.position = {4.0f, 1.0f, -2.0f}, .scale = {3.0f, 2.0f, 1.0f}});
+            foundTurned =
+                IsTriangleBox(box, {.position = {4.0f, 1.0f, -2.0f}, .scale = {3.0f, 2.0f, 1.0f}});
         } else if (NearlyEqual(position, {0.0f, 7.0f, 0.0f})) {
             foundParts = IsTriangleBox(box, {.position = {0.0f, 7.0f, 0.0f}});
         } else if (NearlyEqual(position, {-8.0f, 0.0f, 1.0f})) {
-            foundAlone = IsTriangleBox(
-                box, {.position = {-8.0f, 0.0f, 1.0f}, .rotation = turned});
+            foundAlone = IsTriangleBox(box, {.position = {-8.0f, 0.0f, 1.0f}, .rotation = turned});
         }
     }
     Check(foundTurned, "LoadLevel: the collider of a turned and scaled object lies where the file "
@@ -1807,12 +1798,10 @@ void TestLoadLevelMarkers() {
         return;
     }
     engine->GetFileSystem().MountDirectory(directory, "test");
-    const ezse::Query& placed =
-        engine->GetWorld().AddQuery(ezse::MakeSignature<ezse::Transform>());
+    const ezse::Query& placed = engine->GetWorld().AddQuery(ezse::MakeSignature<ezse::Transform>());
 
     const std::vector<std::string_view> spawns{"SPAWN_"};
-    const std::optional<ezse::Level> level =
-        ezse::LoadLevel(*engine, "test/level.gltf", spawns);
+    const std::optional<ezse::Level> level = ezse::LoadLevel(*engine, "test/level.gltf", spawns);
     Check(level && level->markers.size() == 2 && level->markers[0].name == "SPAWN_A" &&
               level->markers[1].name == "SPAWN_B",
           "LoadLevel: nodes with the prefix come back as markers, with their names");

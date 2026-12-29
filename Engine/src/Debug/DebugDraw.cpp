@@ -14,9 +14,8 @@ void DebugDraw::DrawLine(const Vec3& from, const Vec3& to, const Vec3& color, fl
         return;
     }
     if (duration > 0.0f) {
-        m_timedLines.push_back(TimedLine{.from = LineVertex{from, color},
-                                         .to = LineVertex{to, color},
-                                         .remaining = duration});
+        m_timedLines.push_back(TimedLine{
+            .from = LineVertex{from, color}, .to = LineVertex{to, color}, .remaining = duration});
         return;
     }
     // Duration 0: a line from a tick must outlive the frame, or it flickers when a frame runs no

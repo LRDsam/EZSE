@@ -24,8 +24,8 @@ void PhysicsSyncSystem::Update(World& world, float) {
     }
 
     for (const Entity entity : GetEntities()) {
-        const Shape shape = WorldShape(world.GetComponent<Collider>(entity),
-                                       world.GetComponent<Transform>(entity));
+        const Shape shape =
+            WorldShape(world.GetComponent<Collider>(entity), world.GetComponent<Transform>(entity));
         const auto found = m_shapes.find(entity);
         if (found == m_shapes.end()) {
             m_shapes.emplace(entity, m_scene.AddShape(entity, shape));

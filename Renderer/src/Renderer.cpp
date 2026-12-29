@@ -195,18 +195,20 @@ std::unique_ptr<Renderer> Renderer::Create(GLLoadFunction loadFunction) {
 
     std::unique_ptr<Renderer> renderer(new Renderer());
     glCreateBuffers(1, &renderer->m_cameraBuffer);
-    glNamedBufferStorage(renderer->m_cameraBuffer, sizeof(CameraData), nullptr, GL_DYNAMIC_STORAGE_BIT);
+    glNamedBufferStorage(renderer->m_cameraBuffer, sizeof(CameraData), nullptr,
+                         GL_DYNAMIC_STORAGE_BIT);
     glBindBufferBase(GL_UNIFORM_BUFFER, c_cameraBindingPoint, renderer->m_cameraBuffer);
 
     glCreateBuffers(1, &renderer->m_lightBuffer);
-    glNamedBufferStorage(renderer->m_lightBuffer, sizeof(LightData), nullptr, GL_DYNAMIC_STORAGE_BIT);
+    glNamedBufferStorage(renderer->m_lightBuffer, sizeof(LightData), nullptr,
+                         GL_DYNAMIC_STORAGE_BIT);
     glBindBufferBase(GL_UNIFORM_BUFFER, c_lightBindingPoint, renderer->m_lightBuffer);
 
     // Starts with zero point lights, so a frame without SetPointLights reads a count of 0.
     const PointLightDataArray noPointLights{};
     glCreateBuffers(1, &renderer->m_pointLightBuffer);
     glNamedBufferStorage(renderer->m_pointLightBuffer, sizeof(PointLightDataArray), &noPointLights,
-        GL_DYNAMIC_STORAGE_BIT);
+                         GL_DYNAMIC_STORAGE_BIT);
     glBindBufferBase(GL_UNIFORM_BUFFER, c_pointLightBindingPoint, renderer->m_pointLightBuffer);
 
     // Starts with zero spot lights, so a frame without SetSpotLights reads a count of 0.
@@ -216,12 +218,13 @@ std::unique_ptr<Renderer> Renderer::Create(GLLoadFunction loadFunction) {
                          GL_DYNAMIC_STORAGE_BIT);
     glBindBufferBase(GL_UNIFORM_BUFFER, c_spotLightBindingPoint, renderer->m_spotLightBuffer);
 
-    const std::uint8_t whitePixel[] = { 255, 255, 255, 255 };
+    const std::uint8_t whitePixel[] = {255, 255, 255, 255};
     renderer->m_whiteTexture = renderer->CreateTexture(1, 1, whitePixel);
 
     // Create the shadow map texture
     glCreateTextures(GL_TEXTURE_2D, 1, &renderer->m_shadowMap);
-    glTextureStorage2D(renderer->m_shadowMap, 1, GL_DEPTH_COMPONENT32F, c_shadowMapSize, c_shadowMapSize);
+    glTextureStorage2D(renderer->m_shadowMap, 1, GL_DEPTH_COMPONENT32F, c_shadowMapSize,
+                       c_shadowMapSize);
     glTextureParameteri(renderer->m_shadowMap, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTextureParameteri(renderer->m_shadowMap, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTextureParameteri(renderer->m_shadowMap, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -238,8 +241,8 @@ std::unique_ptr<Renderer> Renderer::Create(GLLoadFunction loadFunction) {
                               renderer->m_shadowMap, 0);
     glNamedFramebufferDrawBuffer(renderer->m_shadowFramebuffer, GL_NONE);
     glNamedFramebufferReadBuffer(renderer->m_shadowFramebuffer, GL_NONE);
-    const GLenum frameBufferStatus = glCheckNamedFramebufferStatus(renderer->m_shadowFramebuffer,
-                                                                   GL_FRAMEBUFFER);
+    const GLenum frameBufferStatus =
+        glCheckNamedFramebufferStatus(renderer->m_shadowFramebuffer, GL_FRAMEBUFFER);
     if (frameBufferStatus != GL_FRAMEBUFFER_COMPLETE) {
         LogError("Framebuffer for shadowmap not created successfully: {:#x}", frameBufferStatus);
         return nullptr;
@@ -254,11 +257,13 @@ std::unique_ptr<Renderer> Renderer::Create(GLLoadFunction loadFunction) {
     glSamplerParameteri(renderer->m_shadowSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
     // A sampler replaces all settings of the texture, so it needs its own border.
     glSamplerParameterfv(renderer->m_shadowSampler, GL_TEXTURE_BORDER_COLOR, borderColor);
-    glSamplerParameteri(renderer->m_shadowSampler, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glSamplerParameteri(renderer->m_shadowSampler, GL_TEXTURE_COMPARE_MODE,
+                        GL_COMPARE_REF_TO_TEXTURE);
     glSamplerParameteri(renderer->m_shadowSampler, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
 
     // The shader of the shadow pass: only positions, writes depth
-    renderer->m_shadowMapShader = renderer->CreateShader(c_shadowVertexSource, c_shadowFragmentSource);
+    renderer->m_shadowMapShader =
+        renderer->CreateShader(c_shadowVertexSource, c_shadowFragmentSource);
     if (renderer->m_shadowMapShader.id == 0) {
         LogError("Failed to create the shadow map shader");
         return nullptr;
@@ -313,12 +318,14 @@ void Renderer::SetViewport(int width, int height) {
     }
 }
 
-MeshHandle Renderer::CreateMesh(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
+MeshHandle Renderer::CreateMesh(std::span<const Vertex> vertices,
+                                std::span<const std::uint32_t> indices) {
     EZSE_ASSERT(!vertices.empty(), "CreateMesh needs at least one vertex");
     EZSE_ASSERT(!indices.empty(), "CreateMesh needs at least one index");
     EZSE_ASSERT(indices.size() % 3 == 0, "CreateMesh needs indices to be a multiple of 3");
-    for(const std::uint32_t index : indices) {
-        EZSE_ASSERT(index < vertices.size(), "CreateMesh got an index that points past the last vertex");
+    for (const std::uint32_t index : indices) {
+        EZSE_ASSERT(index < vertices.size(),
+                    "CreateMesh got an index that points past the last vertex");
     }
 
     GPUMesh gpuMesh;
@@ -327,10 +334,13 @@ MeshHandle Renderer::CreateMesh(std::span<const Vertex> vertices, std::span<cons
     LogInfo("OpenGL: Vertex buffer {} created", gpuMesh.vertexBufferObj);
 
     glCreateVertexArrays(1, &gpuMesh.vertexArrayObj);
-    glVertexArrayVertexBuffer(gpuMesh.vertexArrayObj, 0, gpuMesh.vertexBufferObj, 0,sizeof(Vertex));
+    glVertexArrayVertexBuffer(gpuMesh.vertexArrayObj, 0, gpuMesh.vertexBufferObj, 0,
+                              sizeof(Vertex));
     glVertexArrayAttribFormat(gpuMesh.vertexArrayObj, 0, 3, GL_FLOAT, GL_FALSE, 0);
-    glVertexArrayAttribFormat(gpuMesh.vertexArrayObj, 1, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, normal));
-    glVertexArrayAttribFormat(gpuMesh.vertexArrayObj, 2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, uv));
+    glVertexArrayAttribFormat(gpuMesh.vertexArrayObj, 1, 3, GL_FLOAT, GL_FALSE,
+                              offsetof(Vertex, normal));
+    glVertexArrayAttribFormat(gpuMesh.vertexArrayObj, 2, 2, GL_FLOAT, GL_FALSE,
+                              offsetof(Vertex, uv));
     glEnableVertexArrayAttrib(gpuMesh.vertexArrayObj, 0);
     glEnableVertexArrayAttrib(gpuMesh.vertexArrayObj, 1);
     glEnableVertexArrayAttrib(gpuMesh.vertexArrayObj, 2);
@@ -346,7 +356,7 @@ MeshHandle Renderer::CreateMesh(std::span<const Vertex> vertices, std::span<cons
 
     gpuMesh.indexCount = static_cast<unsigned int>(indices.size());
     m_gpuMeshes.push_back(gpuMesh);
-    return MeshHandle{ static_cast<std::uint32_t>(m_gpuMeshes.size()) };
+    return MeshHandle{static_cast<std::uint32_t>(m_gpuMeshes.size())};
 }
 
 void Renderer::DestroyMesh(MeshHandle mesh) {
@@ -370,51 +380,44 @@ void Renderer::DrawMesh(MeshHandle mesh, const Material& material, const Mat4& m
     glBindTextureUnit(c_textureUnit, GetGPUTexture(drawTexture).textureObj);
     glBindTextureUnit(c_shadowMapUnit, m_shadowMap);
     glBindSampler(c_shadowMapUnit, m_shadowSampler);
-    glProgramUniformMatrix4fv(
-        gpuShader.shaderProgram,
-        gpuShader.modelLocation,
-        1,
-        GL_FALSE,
-        &model.m[0][0]);
-    glProgramUniform3f(
-        gpuShader.shaderProgram,
-        gpuShader.tintLocation,
-        material.tint.x, material.tint.y, material.tint.z);
-    glProgramUniform1f(
-        gpuShader.shaderProgram,
-        gpuShader.shininessLocation,
-        material.shininess);
-    glProgramUniform1f(
-        gpuShader.shaderProgram,
-        gpuShader.specularStrengthLocation,
-        material.specularStrength);
+    glProgramUniformMatrix4fv(gpuShader.shaderProgram, gpuShader.modelLocation, 1, GL_FALSE,
+                              &model.m[0][0]);
+    glProgramUniform3f(gpuShader.shaderProgram, gpuShader.tintLocation, material.tint.x,
+                       material.tint.y, material.tint.z);
+    glProgramUniform1f(gpuShader.shaderProgram, gpuShader.shininessLocation, material.shininess);
+    glProgramUniform1f(gpuShader.shaderProgram, gpuShader.specularStrengthLocation,
+                       material.specularStrength);
     glDrawElements(GL_TRIANGLES, gpuMesh.indexCount, GL_UNSIGNED_INT, nullptr);
 }
 
 TextureHandle Renderer::CreateTexture(int width, int height, std::span<const std::uint8_t> pixels) {
     EZSE_ASSERT(width > 0 && height > 0, "CreateTexture needs a width and height larger than 0");
-    EZSE_ASSERT(pixels.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4,
-        "CreateTexture needs exactly width * height * 4 bytes (RGBA)");
+    EZSE_ASSERT(pixels.size() ==
+                    static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4,
+                "CreateTexture needs exactly width * height * 4 bytes (RGBA)");
 
     // One level for every halving of the largest side, down to 1 pixel: 256 gives 9 levels.
-    const int levels = static_cast<int>(std::bit_width(static_cast<unsigned int>(std::max(width, height))));
+    const int levels =
+        static_cast<int>(std::bit_width(static_cast<unsigned int>(std::max(width, height))));
 
     GPUTexture gpuTexture;
     glCreateTextures(GL_TEXTURE_2D, 1, &gpuTexture.textureObj);
     // sRGB storage: the GPU converts the colors to linear when sampling, before filtering.
     // The upload format (GL_RGBA, GL_UNSIGNED_BYTE) only describes the bytes we pass in.
     glTextureStorage2D(gpuTexture.textureObj, levels, GL_SRGB8_ALPHA8, width, height);
-    glTextureSubImage2D(gpuTexture.textureObj, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    glTextureSubImage2D(gpuTexture.textureObj, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE,
+                        pixels.data());
     glGenerateTextureMipmap(gpuTexture.textureObj);
 
     glTextureParameteri(gpuTexture.textureObj, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTextureParameteri(gpuTexture.textureObj, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTextureParameteri(gpuTexture.textureObj, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTextureParameteri(gpuTexture.textureObj, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    LogInfo("OpenGL: Texture {} created ({}x{}, {} levels)", gpuTexture.textureObj, width, height, levels);
+    LogInfo("OpenGL: Texture {} created ({}x{}, {} levels)", gpuTexture.textureObj, width, height,
+            levels);
 
     m_gpuTextures.push_back(gpuTexture);
-    return TextureHandle{ static_cast<std::uint32_t>(m_gpuTextures.size()) };
+    return TextureHandle{static_cast<std::uint32_t>(m_gpuTextures.size())};
 }
 
 void Renderer::DestroyTexture(TextureHandle texture) {
@@ -423,7 +426,8 @@ void Renderer::DestroyTexture(TextureHandle texture) {
     gpuTexture = GPUTexture{};
 }
 
-ShaderHandle Renderer::CreateShader(std::string_view vertexSource, std::string_view fragmentSource) {
+ShaderHandle Renderer::CreateShader(std::string_view vertexSource,
+                                    std::string_view fragmentSource) {
     auto vertShader = CompileShader(GL_VERTEX_SHADER, vertexSource);
     if (vertShader == 0) {
         return {};
@@ -456,60 +460,46 @@ ShaderHandle Renderer::CreateShader(std::string_view vertexSource, std::string_v
     }
     gpuShader.tintLocation = glGetUniformLocation(gpuShader.shaderProgram, "u_tint");
     gpuShader.shininessLocation = glGetUniformLocation(gpuShader.shaderProgram, "u_shininess");
-    gpuShader.specularStrengthLocation = glGetUniformLocation(gpuShader.shaderProgram, "u_specularStrength");
+    gpuShader.specularStrengthLocation =
+        glGetUniformLocation(gpuShader.shaderProgram, "u_specularStrength");
 
     m_gpuShaders.push_back(gpuShader);
-    return ShaderHandle{ static_cast<std::uint32_t>(m_gpuShaders.size()) };
-
+    return ShaderHandle{static_cast<std::uint32_t>(m_gpuShaders.size())};
 }
 
 void Renderer::DestroyShader(ShaderHandle shader) {
     GPUShader& gpuShader = GetGPUShader(shader);
     glDeleteProgram(gpuShader.shaderProgram);
     gpuShader = GPUShader{};
-
 }
 
 void Renderer::SetCamera(const Mat4& view, const Mat4& projection, const Vec3& position) {
-    const CameraData cameraData = {
-        .viewProjection = projection * view,
-        .position{position.x, position.y, position.z}};
+    const CameraData cameraData = {.viewProjection = projection * view,
+                                   .position{position.x, position.y, position.z}};
     glNamedBufferSubData(m_cameraBuffer, 0, sizeof(CameraData), &cameraData);
 }
 
 void Renderer::SetDirectionalLight(const Vec3& direction, const Vec3& color) {
     const Vec3 lightDirection = Normalize(direction);
-    const LightData lightData = {
-        .direction{lightDirection.x, lightDirection.y, lightDirection.z},
-        .color{color.x, color.y, color.z}};
-    glNamedBufferSubData(
-        m_lightBuffer,
-        0,
-        offsetof(LightData, ambient),
-        &lightData);
+    const LightData lightData = {.direction{lightDirection.x, lightDirection.y, lightDirection.z},
+                                 .color{color.x, color.y, color.z}};
+    glNamedBufferSubData(m_lightBuffer, 0, offsetof(LightData, ambient), &lightData);
 }
 
 void Renderer::SetDirectionalShadow(const Mat4& lightViewProjection) {
-    glNamedBufferSubData(
-        m_lightBuffer,
-        offsetof(LightData, lightViewProjection),
-        sizeof(Mat4),
-        &lightViewProjection);
+    glNamedBufferSubData(m_lightBuffer, offsetof(LightData, lightViewProjection), sizeof(Mat4),
+                         &lightViewProjection);
 }
 
 void Renderer::SetAmbientLight(const Vec3& color) {
     const float ambient[3] = {color.x, color.y, color.z};
-    glNamedBufferSubData(
-        m_lightBuffer,
-        offsetof(LightData, ambient),
-        sizeof(ambient),
-        ambient);
+    glNamedBufferSubData(m_lightBuffer, offsetof(LightData, ambient), sizeof(ambient), ambient);
 }
 
 void Renderer::SetPointLights(std::span<const PointLight> lights) {
     if (lights.size() > c_maxPointLights && !m_pointLightWarningLogged) {
-        LogWarn("{} point lights given, only the first {} are drawn",
-            lights.size(), c_maxPointLights);
+        LogWarn("{} point lights given, only the first {} are drawn", lights.size(),
+                c_maxPointLights);
         m_pointLightWarningLogged = true;
     }
     PointLightDataArray data{};
@@ -517,10 +507,10 @@ void Renderer::SetPointLights(std::span<const PointLight> lights) {
         if (data.count >= static_cast<std::int32_t>(c_maxPointLights)) {
             break;
         }
-        data.pointLights[data.count] = PointLightData{
-            .position{light.position.x, light.position.y, light.position.z},
-            .range = light.range,
-            .color{light.color.x, light.color.y, light.color.z}};
+        data.pointLights[data.count] =
+            PointLightData{.position{light.position.x, light.position.y, light.position.z},
+                           .range = light.range,
+                           .color{light.color.x, light.color.y, light.color.z}};
         ++data.count;
     }
     glNamedBufferSubData(m_pointLightBuffer, 0, sizeof(PointLightDataArray), &data);
@@ -528,25 +518,25 @@ void Renderer::SetPointLights(std::span<const PointLight> lights) {
 
 void Renderer::SetSpotLights(std::span<const SpotLight> lights) {
     if (lights.size() > c_maxSpotLights && !m_spotLightWarningLogged) {
-        LogWarn("{} spot lights given, only the first {} are drawn",
-                lights.size(), c_maxSpotLights);
+        LogWarn("{} spot lights given, only the first {} are drawn", lights.size(),
+                c_maxSpotLights);
         m_spotLightWarningLogged = true;
     }
     SpotLightDataArray data{};
     for (const SpotLight& light : lights) {
-        EZSE_ASSERT(light.innerAngle < light.outerAngle, "innerAngle must be smaller than outerAngle");
+        EZSE_ASSERT(light.innerAngle < light.outerAngle,
+                    "innerAngle must be smaller than outerAngle");
         if (data.count >= static_cast<std::int32_t>(c_maxSpotLights)) {
             break;
         }
         const Vec3 normalDirection = Normalize(light.direction);
-        data.spotLights[data.count] = SpotLightData{
-            .position{light.position.x, light.position.y, light.position.z},
-            .range = light.range,
-            .direction{normalDirection.x,normalDirection.y,normalDirection.z},
-            .cosInner = std::cos(light.innerAngle),
-            .color{light.color.x, light.color.y, light.color.z},
-            .cosOuter = std::cos(light.outerAngle)
-        };
+        data.spotLights[data.count] =
+            SpotLightData{.position{light.position.x, light.position.y, light.position.z},
+                          .range = light.range,
+                          .direction{normalDirection.x, normalDirection.y, normalDirection.z},
+                          .cosInner = std::cos(light.innerAngle),
+                          .color{light.color.x, light.color.y, light.color.z},
+                          .cosOuter = std::cos(light.outerAngle)};
         ++data.count;
     }
     glNamedBufferSubData(m_spotLightBuffer, 0, sizeof(SpotLightDataArray), &data);
@@ -569,7 +559,8 @@ Renderer::GPUShader& Renderer::GetGPUShader(ShaderHandle shader) {
 }
 
 Renderer::GPUTexture& Renderer::GetGPUTexture(TextureHandle texture) {
-    EZSE_ASSERT(texture.id > 0 && texture.id <= m_gpuTextures.size(), "Texture handle is out of range");
+    EZSE_ASSERT(texture.id > 0 && texture.id <= m_gpuTextures.size(),
+                "Texture handle is out of range");
     GPUTexture& gpuTexture = m_gpuTextures[texture.id - 1];
     EZSE_ASSERT(gpuTexture.textureObj != 0, "Texture handle refers to a destroyed texture");
     return gpuTexture;
@@ -601,12 +592,8 @@ void Renderer::DrawShadowCaster(MeshHandle mesh, const Mat4& model) {
 
     glBindVertexArray(gpuMesh.vertexArrayObj);
 
-    glProgramUniformMatrix4fv(
-        gpuShader.shaderProgram,
-        gpuShader.modelLocation,
-        1,
-        GL_FALSE,
-        &model.m[0][0]);
+    glProgramUniformMatrix4fv(gpuShader.shaderProgram, gpuShader.modelLocation, 1, GL_FALSE,
+                              &model.m[0][0]);
     glDrawElements(GL_TRIANGLES, gpuMesh.indexCount, GL_UNSIGNED_INT, nullptr);
 }
 
@@ -651,7 +638,8 @@ void Renderer::DrawDebugUI() {
 }
 
 void Renderer::DrawShadowMapDebugUI() {
-    ImGui::Image(static_cast<ImTextureID>(m_shadowMap), ImVec2(256.0f, 256.0f), ImVec2(0, 1), ImVec2(1, 0));
+    ImGui::Image(static_cast<ImTextureID>(m_shadowMap), ImVec2(256.0f, 256.0f), ImVec2(0, 1),
+                 ImVec2(1, 0));
 }
 
 void Renderer::ShutdownDebugUI() {

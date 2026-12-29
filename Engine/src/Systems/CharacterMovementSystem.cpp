@@ -17,8 +17,7 @@
 
 namespace ezse {
 
-CharacterMovementSystem::CharacterMovementSystem(const PhysicsScene& scene)
-    : m_scene(scene) {}
+CharacterMovementSystem::CharacterMovementSystem(const PhysicsScene& scene) : m_scene(scene) {}
 
 void CharacterMovementSystem::Update(World& world, float deltaTime) {
     for (const Entity entity : GetEntities()) {
@@ -38,9 +37,9 @@ void CharacterMovementSystem::Update(World& world, float deltaTime) {
             velocity.linear.y = std::max(-controller.settings.maxFallSpeed, velocity.linear.y);
         }
 
-        const CharacterMoveResult result = MoveCharacter(
-            m_scene, *capsule, velocity.linear, controller.grounded, deltaTime, controller.settings,
-            QueryFilter{.ignoredEntity = entity});
+        const CharacterMoveResult result =
+            MoveCharacter(m_scene, *capsule, velocity.linear, controller.grounded, deltaTime,
+                          controller.settings, QueryFilter{.ignoredEntity = entity});
 
         // The capsule and the entity move together, so its offset from the feet does not matter.
         transform.position = transform.position + result.movement;

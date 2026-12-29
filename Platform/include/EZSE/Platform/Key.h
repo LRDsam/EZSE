@@ -3,6 +3,7 @@
 namespace ezse {
 
 // A key by its place on the keyboard, named after the US layout.
+// clang-format off: a row per group of keys
 enum class Key {
     Unknown,
 
@@ -20,5 +21,6 @@ enum class Key {
 
     Count, // Not a key: the number of entries above.
 };
+// clang-format on
 
 } // namespace ezse

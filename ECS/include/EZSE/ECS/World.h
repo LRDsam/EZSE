@@ -29,21 +29,26 @@ public:
 
     // Once per component type, before the first AddComponent of it (asserts otherwise). The
     // Engine registers its own components (Transform, MeshRenderer and so on).
-    template <typename T> void RegisterComponent();
+    template <typename T>
+    void RegisterComponent();
     // The entity must be alive and must not have this component yet (asserts). Puts the entity in
     // every query whose signature it now matches.
-    template <typename T> void AddComponent(Entity entity, T component);
+    template <typename T>
+    void AddComponent(Entity entity, T component);
     // The entity must have this component (asserts).
-    template <typename T> void RemoveComponent(Entity entity);
+    template <typename T>
+    void RemoveComponent(Entity entity);
     // The entity must have this component (asserts). The reference is valid until the next
     // AddComponent or RemoveComponent of the same type: do not keep it between frames.
-    template <typename T> T& GetComponent(Entity entity);
-    template <typename T> bool HasComponent(Entity entity) const;
+    template <typename T>
+    T& GetComponent(Entity entity);
+    template <typename T>
+    bool HasComponent(Entity entity) const;
 
     // Makes a system of type T from args, gives it the query of the signature (shared with every
-    // system and query of the same signature), and returns it. It runs in SystemPhase::Simulation, in the given group, after the
-    // systems added to that group before it. An empty signature: the system gets no entities (for
-    // work that is not per entity, such as reading the keyboard).
+    // system and query of the same signature), and returns it. It runs in SystemPhase::Simulation,
+    // in the given group, after the systems added to that group before it. An empty signature: the
+    // system gets no entities (for work that is not per entity, such as reading the keyboard).
     template <typename T, typename... Args>
     T& AddSystem(SimulationGroup group, Signature signature, Args&&... args);
     // The same for SystemPhase::Presentation: the group sets the phase too.
@@ -56,10 +61,13 @@ public:
 
     // Makes the one object of type T from args; the World owns it and destroys it after all
     // systems. Once per type (asserts). The reference stays valid as long as the World.
-    template <typename T, typename... Args> T& AddResource(Args&&... args);
+    template <typename T, typename... Args>
+    T& AddResource(Args&&... args);
     // The resource must exist (asserts). Look it up once, when adding a system.
-    template <typename T> T& GetResource();
-    template <typename T> bool HasResource() const;
+    template <typename T>
+    T& GetResource();
+    template <typename T>
+    bool HasResource() const;
 
     // Runs the systems of one phase, group after group. The Engine calls it: Simulation once per
     // tick, Presentation once per frame.
@@ -114,8 +122,7 @@ bool World::HasComponent(Entity entity) const {
 
 template <typename T, typename... Args>
 T& World::AddSystem(SimulationGroup group, Signature signature, Args&&... args) {
-    T& system = m_systems.Add<T>(SystemPhase::Simulation,
-                                 static_cast<std::size_t>(group),
+    T& system = m_systems.Add<T>(SystemPhase::Simulation, static_cast<std::size_t>(group),
                                  std::forward<Args>(args)...);
     system.m_query = &GetOrAddQuery(signature);
     return system;
@@ -123,8 +130,7 @@ T& World::AddSystem(SimulationGroup group, Signature signature, Args&&... args) 
 
 template <typename T, typename... Args>
 T& World::AddSystem(PresentationGroup group, Signature signature, Args&&... args) {
-    T& system = m_systems.Add<T>(SystemPhase::Presentation,
-                                 static_cast<std::size_t>(group),
+    T& system = m_systems.Add<T>(SystemPhase::Presentation, static_cast<std::size_t>(group),
                                  std::forward<Args>(args)...);
     system.m_query = &GetOrAddQuery(signature);
     return system;

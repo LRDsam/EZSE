@@ -17,10 +17,10 @@ namespace ezse {
 
 namespace {
 
-// Available since Windows 10 version 1803; older SDK headers do not define it.
-#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
-    #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
-#endif
+    // Available since Windows 10 version 1803; older SDK headers do not define it.
+    #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+        #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+    #endif
 
 // A high-resolution waitable timer for one thread. Made on its first use in that thread and closed
 // when the thread ends. Empty when Windows does not support it.
@@ -44,7 +44,9 @@ public:
     HighResolutionTimer(const HighResolutionTimer&) = delete;
     HighResolutionTimer& operator=(const HighResolutionTimer&) = delete;
 
-    HANDLE Get() const { return m_handle; }
+    HANDLE Get() const {
+        return m_handle;
+    }
 
 private:
     HANDLE m_handle;

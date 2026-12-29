@@ -19,11 +19,16 @@ namespace ezse {
 class ComponentManager {
 public:
     // Once per type, before the first Add.
-    template <typename T> void Register();
-    template <typename T> void Add(Entity entity, T component);
-    template <typename T> void Remove(Entity entity);
-    template <typename T> T& Get(Entity entity);
-    template <typename T> bool Has(Entity entity) const;
+    template <typename T>
+    void Register();
+    template <typename T>
+    void Add(Entity entity, T component);
+    template <typename T>
+    void Remove(Entity entity);
+    template <typename T>
+    T& Get(Entity entity);
+    template <typename T>
+    bool Has(Entity entity) const;
 
     // Removes all components of the entity and clears its signature.
     void EntityDestroyed(Entity entity);
@@ -31,8 +36,10 @@ public:
     Signature GetSignature(Entity entity) const;
 
 private:
-    template <typename T> ComponentArray<T>& GetArray();
-    template <typename T> const ComponentArray<T>& GetArray() const;
+    template <typename T>
+    ComponentArray<T>& GetArray();
+    template <typename T>
+    const ComponentArray<T>& GetArray() const;
 
     std::vector<std::unique_ptr<IComponentArray>> m_arrays;
     std::vector<Signature> m_signatures; // index: id - 1
@@ -77,8 +84,7 @@ bool ComponentManager::Has(Entity entity) const {
 template <typename T>
 ComponentArray<T>& ComponentManager::GetArray() {
     const std::uint32_t type = ComponentType<T>();
-    EZSE_ASSERT(type < m_arrays.size() && m_arrays[type] != nullptr,
-                "Component not registered");
+    EZSE_ASSERT(type < m_arrays.size() && m_arrays[type] != nullptr, "Component not registered");
 
     IComponentArray* pointer = m_arrays[type].get();
     return *static_cast<ComponentArray<T>*>(pointer);
@@ -87,8 +93,7 @@ ComponentArray<T>& ComponentManager::GetArray() {
 template <typename T>
 const ComponentArray<T>& ComponentManager::GetArray() const {
     const std::uint32_t type = ComponentType<T>();
-    EZSE_ASSERT(type < m_arrays.size() && m_arrays[type] != nullptr,
-                "Component not registered");
+    EZSE_ASSERT(type < m_arrays.size() && m_arrays[type] != nullptr, "Component not registered");
 
     const IComponentArray* pointer = m_arrays[type].get();
     return *static_cast<const ComponentArray<T>*>(pointer);

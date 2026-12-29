@@ -20,8 +20,7 @@ Vec3 Scaled(const Vec3& v, const Vec3& scale) {
 
 // A size cannot be negative, but the scale of a mirrored mesh can.
 Vec3 AbsoluteScale(const Transform& transform) {
-    return Vec3{std::abs(transform.scale.x),
-                std::abs(transform.scale.y),
+    return Vec3{std::abs(transform.scale.x), std::abs(transform.scale.y),
                 std::abs(transform.scale.z)};
 }
 

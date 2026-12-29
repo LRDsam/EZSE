@@ -29,7 +29,7 @@ struct CharacterMoveResult {
     // The velocity without the parts that went into what it hit. On the ground a slope it can walk
     // on takes nothing away.
     Vec3 velocity;
-    bool grounded = false;                    // after the move
+    bool grounded = false;        // after the move
     Vec3 groundNormal = Vec3::Up; // of what it stands on; only valid when grounded
 };
 
@@ -38,7 +38,6 @@ struct CharacterMoveResult {
 // further down and puts the capsule on the ground it finds. Keeps no state.
 CharacterMoveResult MoveCharacter(const PhysicsScene& scene, const Capsule& capsule,
                                   const Vec3& velocity, bool grounded, float deltaTime,
-                                  const CharacterMoveSettings& settings,
-                                  const QueryFilter& filter);
+                                  const CharacterMoveSettings& settings, const QueryFilter& filter);
 
 } // namespace ezse

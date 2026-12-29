@@ -40,7 +40,8 @@ public:
     void DrawMesh(MeshHandle mesh, const Material& material, const Mat4& model);
     void DestroyMesh(MeshHandle mesh);
 
-    // Creates a texture from RGBA pixels, 4 bytes per pixel, row by row (the first row is the bottom).
+    // Creates a texture from RGBA pixels, 4 bytes per pixel, row by row (the first row is the
+    // bottom).
     // The color channels are sRGB and are read as linear values in the shader; alpha is linear.
     // width, height: in pixels, both larger than 0. pixels: exactly width * height * 4 bytes.
     TextureHandle CreateTexture(int width, int height, std::span<const std::uint8_t> pixels);
@@ -83,9 +84,10 @@ public:
     void Clear(float red, float green, float blue);
 
     // The shadow pass of the directional light, drawn before the normal image each frame:
-    // BeginShadowPass, then DrawShadowCaster for every mesh that casts a shadow, then EndShadowPass.
-    // The light comes from SetDirectionalShadow. During the pass face culling is off and the depth
-    // is offset against shadow acne; EndShadowPass sets both back and draws to the window again.
+    // BeginShadowPass, then DrawShadowCaster for every mesh that casts a shadow, then
+    // EndShadowPass. The light comes from SetDirectionalShadow. During the pass face culling is off
+    // and the depth is offset against shadow acne; EndShadowPass sets both back and draws to the
+    // window again.
     void BeginShadowPass();
     void DrawShadowCaster(MeshHandle mesh, const Mat4& model);
     void EndShadowPass();
@@ -167,7 +169,6 @@ private:
     std::vector<GPUMesh> m_gpuMeshes;
     std::vector<GPUShader> m_gpuShaders;
     std::vector<GPUTexture> m_gpuTextures;
-
 };
 
 } // namespace ezse

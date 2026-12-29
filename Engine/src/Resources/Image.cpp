@@ -15,22 +15,15 @@ std::optional<Image> DecodeImage(std::span<const std::uint8_t> fileBytes) {
     Image image{};
     int channelsInFile = 0;
 
-    stbi_uc* imageData = stbi_load_from_memory(
-        fileBytes.data(),
-        static_cast<int>(fileBytes.size()),
-        &image.width,
-        &image.height,
-        &channelsInFile,
-        4);
+    stbi_uc* imageData = stbi_load_from_memory(fileBytes.data(), static_cast<int>(fileBytes.size()),
+                                               &image.width, &image.height, &channelsInFile, 4);
 
     if (imageData == nullptr) {
         LogError("Failed to decode image: {}", stbi_failure_reason());
         return std::nullopt;
     }
-    stbi_uc* imageDataEnd = imageData +
-        std::size_t{4} *
-        static_cast<std::size_t>(image.width) *
-        static_cast<std::size_t>(image.height);
+    stbi_uc* imageDataEnd = imageData + std::size_t{4} * static_cast<std::size_t>(image.width) *
+                                            static_cast<std::size_t>(image.height);
     image.pixels = std::vector<std::uint8_t>(imageData, imageDataEnd);
     stbi_image_free(imageData);
     return image;

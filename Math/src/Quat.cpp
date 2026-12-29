@@ -5,21 +5,11 @@
 namespace ezse {
 
 Quat operator+(const Quat& a, const Quat& b) {
-    return Quat{
-        a.x + b.x,
-        a.y + b.y,
-        a.z + b.z,
-        a.w + b.w
-    };
+    return Quat{a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w};
 }
 
 Quat operator-(const Quat& a, const Quat& b) {
-    return Quat{
-        a.x - b.x,
-        a.y - b.y,
-        a.z - b.z,
-        a.w - b.w
-    };
+    return Quat{a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w};
 }
 
 Quat operator-(const Quat& a) {
@@ -27,21 +17,14 @@ Quat operator-(const Quat& a) {
 }
 
 Quat operator*(const Quat& a, const Quat& b) {
-    return Quat{
-        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
-    };
+    return Quat{a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+                a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+                a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+                a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
 
 Quat operator*(const Quat& a, float scalar) {
-    return Quat{
-        a.x * scalar,
-        a.y * scalar,
-        a.z * scalar,
-        a.w * scalar
-    };
+    return Quat{a.x * scalar, a.y * scalar, a.z * scalar, a.w * scalar};
 }
 
 float Dot(const Quat& a, const Quat& b) {
@@ -69,12 +52,8 @@ Quat Conjugate(const Quat& q) {
 Quat AxisAngle(const Vec3& axis, float angle) {
     const float halfAngle = angle * 0.5f;
     const float sinHalfAngle = std::sin(halfAngle);
-    return Quat{
-        axis.x * sinHalfAngle,
-        axis.y * sinHalfAngle,
-        axis.z * sinHalfAngle,
-        std::cos(halfAngle)
-    };
+    return Quat{axis.x * sinHalfAngle, axis.y * sinHalfAngle, axis.z * sinHalfAngle,
+                std::cos(halfAngle)};
 }
 
 Vec3 Rotate(const Quat& q, const Vec3& v) {
@@ -104,14 +83,12 @@ Quat Slerp(const Quat& a, const Quat& b, float t) {
 
     const float angle = std::acos(dot);
     const float sinAngle = std::sin(angle);
-    return a * (std::sin((1.0f - t) * angle) / sinAngle) +
-           end * (std::sin(t * angle) / sinAngle);
+    return a * (std::sin((1.0f - t) * angle) / sinAngle) + end * (std::sin(t * angle) / sinAngle);
 }
 
 Quat FromEuler(const Vec3& angles) {
     // a * b is first b, then a: roll (Z) on the right is applied first, yaw (Y) on the left last.
-    return AxisAngle(Vec3::Up, angles.y) *
-           AxisAngle(Vec3::Right, angles.x) *
+    return AxisAngle(Vec3::Up, angles.y) * AxisAngle(Vec3::Right, angles.x) *
            AxisAngle(Vec3::Back, angles.z);
 }
 

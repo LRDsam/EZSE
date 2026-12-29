@@ -50,8 +50,7 @@ bool StartsWithAny(std::string_view name, std::span<const std::string_view> pref
 // The smallest box along the axes around the vertices of mesh, in the space of the mesh. mesh
 // has at least one vertex.
 Aabb ComputeBounds(const MeshData& mesh) {
-    Vec3 min{mesh.vertices[0].position[0],
-             mesh.vertices[0].position[1],
+    Vec3 min{mesh.vertices[0].position[0], mesh.vertices[0].position[1],
              mesh.vertices[0].position[2]};
     Vec3 max = min;
     for (std::size_t i = 1; i < mesh.vertices.size(); ++i) {
@@ -99,19 +98,15 @@ bool IsUnrotated(const Quat& rotation) {
 // exact if the scale of object is the same on each axis or the result has no rotation of its own.
 // No part of the scale of object may be 0.
 Box ToObjectSpace(const Box& worldBox, const Transform& object) {
-    const Vec3 inverseScale{1.0f / object.scale.x,
-                                  1.0f / object.scale.y,
-                                  1.0f / object.scale.z};
+    const Vec3 inverseScale{1.0f / object.scale.x, 1.0f / object.scale.y, 1.0f / object.scale.z};
     const Quat inverseRotation = Conjugate(object.rotation);
     return Box{
         // The scale keeps its sign here, as in WorldShape: a mirrored object mirrors the center.
-        .center = Scale(inverseScale,
-                              Rotate(inverseRotation, worldBox.center - object.position)),
+        .center = Scale(inverseScale, Rotate(inverseRotation, worldBox.center - object.position)),
         // A size cannot be negative, but the scale of a mirrored object can.
-        .halfExtents = Scale(worldBox.halfExtents,
-                                   Vec3{std::abs(inverseScale.x),
-                                              std::abs(inverseScale.y),
-                                              std::abs(inverseScale.z)}),
+        .halfExtents =
+            Scale(worldBox.halfExtents, Vec3{std::abs(inverseScale.x), std::abs(inverseScale.y),
+                                             std::abs(inverseScale.z)}),
         // WorldShape turns by the box first, then by the entity: object.rotation * rotation.
         .rotation = inverseRotation * worldBox.rotation};
 }
@@ -159,9 +154,9 @@ std::optional<Level> LoadLevel(Engine& engine, std::string_view path,
                 if (submesh.material != -1) {
                     tint = sceneData->materials[submesh.material].baseColor;
                 }
-                world.AddComponent(entity,
-                                   MeshRenderer{.mesh = handle,
-                                                .material = {.shader = shader, .tint = tint}});
+                world.AddComponent(
+                    entity,
+                    MeshRenderer{.mesh = handle, .material = {.shader = shader, .tint = tint}});
             }
 
             if (j == 0) {
@@ -180,8 +175,7 @@ std::optional<Level> LoadLevel(Engine& engine, std::string_view path,
 
         const std::optional<Aabb> bounds = ComputeBounds(sceneData->meshes[node.mesh]);
         if (!bounds) {
-            LogWarn("Collider node '{}' in '{}' has no vertices; it is skipped", node.name,
-                    path);
+            LogWarn("Collider node '{}' in '{}' has no vertices; it is skipped", node.name, path);
             continue;
         }
         const Box localBox{.center = (bounds->min + bounds->max) * 0.5f,
@@ -237,9 +231,9 @@ std::optional<Level> LoadLevel(Engine& engine, std::string_view path,
         const Transform& transform = node.transform;
         const Vec3 worldBottom =
             transform.position + Rotate(transform.rotation, Scale(transform.scale, localBottom));
-        level.markers.push_back(LevelMarker{
-            .name = node.name,
-            .transform = {.position = worldBottom, .rotation = transform.rotation}});
+        level.markers.push_back(
+            LevelMarker{.name = node.name,
+                        .transform = {.position = worldBottom, .rotation = transform.rotation}});
     }
 
     LogInfo("Loaded {} nodes from '{}': {} entities and {} markers", sceneData->nodes.size(), path,

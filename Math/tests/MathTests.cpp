@@ -79,27 +79,23 @@ ezse::Mat4 MakeScale(float factor) {
 void TestDefaultValue() {
     const ezse::Mat4 identity;
 
-    Check(identity.m[0][0] == 1.0f && identity.m[1][1] == 1.0f &&
-          identity.m[2][2] == 1.0f && identity.m[3][3] == 1.0f,
+    Check(identity.m[0][0] == 1.0f && identity.m[1][1] == 1.0f && identity.m[2][2] == 1.0f &&
+              identity.m[3][3] == 1.0f,
           "a default Mat4 has ones on the diagonal");
     Check(identity.m[3][0] == 0.0f && identity.m[0][3] == 0.0f,
           "a default Mat4 has zeros off the diagonal");
-    Check(NearlyEqual(identity, ezse::Mat4{}),
-          "two default Mat4s are nearly equal");
+    Check(NearlyEqual(identity, ezse::Mat4{}), "two default Mat4s are nearly equal");
 }
 
 void TestVec2Arithmetic() {
     const ezse::Vec2 first{1.0f, 2.0f};
     const ezse::Vec2 second{4.0f, -6.0f};
 
-    Check(NearlyEqual(first + second, ezse::Vec2{5.0f, -4.0f}),
-          "Vec2 + Vec2 adds each coordinate");
+    Check(NearlyEqual(first + second, ezse::Vec2{5.0f, -4.0f}), "Vec2 + Vec2 adds each coordinate");
     Check(NearlyEqual(first - second, ezse::Vec2{-3.0f, 8.0f}),
           "Vec2 - Vec2 subtracts each coordinate");
-    Check(NearlyEqual(-first, ezse::Vec2{-1.0f, -2.0f}),
-          "-Vec2 flips the sign of each coordinate");
-    Check(NearlyEqual(first * 3.0f, ezse::Vec2{3.0f, 6.0f}),
-          "Vec2 * 3 triples each coordinate");
+    Check(NearlyEqual(-first, ezse::Vec2{-1.0f, -2.0f}), "-Vec2 flips the sign of each coordinate");
+    Check(NearlyEqual(first * 3.0f, ezse::Vec2{3.0f, 6.0f}), "Vec2 * 3 triples each coordinate");
     Check(NearlyEqual(first - second, first + -second),
           "subtracting a Vec2 is adding its negation");
 }
@@ -114,8 +110,7 @@ void TestVec2Dot() {
 void TestVec2LengthAndNormalize() {
     const float half = std::sqrt(0.5f);
 
-    Check(NearlyEqual(ezse::Length(ezse::Vec2{3.0f, 4.0f}), 5.0f),
-          "Length of (3, 4) is 5");
+    Check(NearlyEqual(ezse::Length(ezse::Vec2{3.0f, 4.0f}), 5.0f), "Length of (3, 4) is 5");
     Check(NearlyEqual(ezse::Normalize(ezse::Vec2{1.0f, 1.0f}), ezse::Vec2{half, half}),
           "Normalize of a diagonal Vec2 gives length 1 in the same direction");
     Check(NearlyEqual(ezse::Normalize(ezse::Vec2{}), ezse::Vec2{}),
@@ -138,8 +133,7 @@ void TestVec3Add() {
 
     Check(NearlyEqual(first + second, ezse::Vec3{5.0f, 7.0f, 9.0f}),
           "Vec3 + Vec3 adds each coordinate");
-    Check(NearlyEqual(first + ezse::Vec3{}, first),
-          "adding a zero Vec3 changes nothing");
+    Check(NearlyEqual(first + ezse::Vec3{}, first), "adding a zero Vec3 changes nothing");
     Check(NearlyEqual(first + second, second + first),
           "the order of a Vec3 addition does not matter");
 }
@@ -149,10 +143,8 @@ void TestVec3Negate() {
 
     Check(NearlyEqual(-vec, ezse::Vec3{-1.0f, 2.0f, -3.0f}),
           "-Vec3 flips the sign of each coordinate");
-    Check(NearlyEqual(-(-vec), vec),
-          "negating a Vec3 twice gives the original");
-    Check(NearlyEqual(vec + (-vec), ezse::Vec3{}),
-          "a Vec3 plus its negation is zero");
+    Check(NearlyEqual(-(-vec), vec), "negating a Vec3 twice gives the original");
+    Check(NearlyEqual(vec + (-vec), ezse::Vec3{}), "a Vec3 plus its negation is zero");
 }
 
 void TestVec3Scale() {
@@ -160,10 +152,8 @@ void TestVec3Scale() {
 
     Check(NearlyEqual(vec * 2.0f, ezse::Vec3{2.0f, -4.0f, 6.0f}),
           "Vec3 * 2 doubles each coordinate");
-    Check(NearlyEqual(vec * 0.0f, ezse::Vec3{}),
-          "Vec3 * 0 is zero");
-    Check(NearlyEqual(vec * -1.0f, -vec),
-          "Vec3 * -1 is the same as negating");
+    Check(NearlyEqual(vec * 0.0f, ezse::Vec3{}), "Vec3 * 0 is zero");
+    Check(NearlyEqual(vec * -1.0f, -vec), "Vec3 * -1 is the same as negating");
     Check(NearlyEqual(vec * 0.5f, ezse::Vec3{0.5f, -1.0f, 1.5f}),
           "Vec3 * 0.5 halves each coordinate");
     Check(NearlyEqual(vec, ezse::Vec3{1.0f, -2.0f, 3.0f}),
@@ -175,8 +165,7 @@ void TestVec3Length() {
           "Length of (3, 4, 0) is 5");
     Check(std::abs(ezse::Length(ezse::Vec3{1.0f, 0.0f, -1.0f}) - std::sqrt(2.0f)) < 0.0001f,
           "Length of (1, 0, -1) is the square root of 2");
-    Check(ezse::Length(ezse::Vec3{}) == 0.0f,
-          "Length of the zero vector is 0");
+    Check(ezse::Length(ezse::Vec3{}) == 0.0f, "Length of the zero vector is 0");
 }
 
 void TestVec3Normalize() {
@@ -184,13 +173,11 @@ void TestVec3Normalize() {
     const ezse::Vec3 normalized = ezse::Normalize(diagonal);
     const float half = std::sqrt(0.5f);
 
-    Check(std::abs(ezse::Length(normalized) - 1.0f) < 0.0001f,
-          "Normalize gives length 1");
-    Check(NearlyEqual(normalized, ezse::Vec3{half, 0.0f, -half}),
-          "Normalize keeps the direction");
-    Check(NearlyEqual(ezse::Normalize(ezse::Vec3{0.0f, 0.0f, -5.0f}),
-                      ezse::Vec3{0.0f, 0.0f, -1.0f}),
-          "Normalize of a vector along an axis gives the unit vector of that axis");
+    Check(std::abs(ezse::Length(normalized) - 1.0f) < 0.0001f, "Normalize gives length 1");
+    Check(NearlyEqual(normalized, ezse::Vec3{half, 0.0f, -half}), "Normalize keeps the direction");
+    Check(
+        NearlyEqual(ezse::Normalize(ezse::Vec3{0.0f, 0.0f, -5.0f}), ezse::Vec3{0.0f, 0.0f, -1.0f}),
+        "Normalize of a vector along an axis gives the unit vector of that axis");
     Check(NearlyEqual(ezse::Normalize(ezse::Vec3{}), ezse::Vec3{}),
           "Normalize of the zero vector gives the zero vector");
     Check(NearlyEqual(ezse::Normalize(ezse::Vec3{1e-8f, 0.0f, 0.0f}), ezse::Vec3{}),
@@ -203,10 +190,8 @@ void TestVec3Subtract() {
 
     Check(NearlyEqual(first - second, ezse::Vec3{4.0f, 5.0f, 6.0f}),
           "Vec3 - Vec3 subtracts each coordinate");
-    Check(NearlyEqual(first - first, ezse::Vec3{}),
-          "a Vec3 minus itself is the zero vector");
-    Check(NearlyEqual(first - second, first + -second),
-          "a - b is the same as a + (-b)");
+    Check(NearlyEqual(first - first, ezse::Vec3{}), "a Vec3 minus itself is the zero vector");
+    Check(NearlyEqual(first - second, first + -second), "a - b is the same as a + (-b)");
 }
 
 void TestVec3Dot() {
@@ -216,10 +201,8 @@ void TestVec3Dot() {
 
     Check(NearlyEqual(ezse::Dot(vec, ezse::Vec3{4.0f, -5.0f, 6.0f}), 12.0f),
           "Dot of (1, 2, 3) and (4, -5, 6) is 4 - 10 + 18 = 12");
-    Check(NearlyEqual(ezse::Dot(x, y), 0.0f),
-          "Dot of two perpendicular vectors is 0");
-    Check(NearlyEqual(ezse::Dot(x, -x), -1.0f),
-          "Dot of two opposite unit vectors is -1");
+    Check(NearlyEqual(ezse::Dot(x, y), 0.0f), "Dot of two perpendicular vectors is 0");
+    Check(NearlyEqual(ezse::Dot(x, -x), -1.0f), "Dot of two opposite unit vectors is -1");
     Check(NearlyEqual(ezse::Dot(vec, vec), ezse::Length(vec) * ezse::Length(vec)),
           "Dot of a vector with itself is its length squared");
 }
@@ -262,21 +245,17 @@ void TestVec3Directions() {
 void TestMultiply() {
     const ezse::Mat4 identity;
     const ezse::Mat4 distinct{{
-        { 1.0f,  2.0f,  3.0f,  4.0f},
-        { 5.0f,  6.0f,  7.0f,  8.0f},
-        { 9.0f, 10.0f, 11.0f, 12.0f},
+        {1.0f, 2.0f, 3.0f, 4.0f},
+        {5.0f, 6.0f, 7.0f, 8.0f},
+        {9.0f, 10.0f, 11.0f, 12.0f},
         {13.0f, 14.0f, 15.0f, 16.0f},
     }};
 
-    Check(NearlyEqual(identity * identity, identity),
-          "identity * identity is the identity");
-    Check(NearlyEqual(distinct * identity, distinct),
-          "A * identity is A");
-    Check(NearlyEqual(identity * distinct, distinct),
-          "identity * A is A");
+    Check(NearlyEqual(identity * identity, identity), "identity * identity is the identity");
+    Check(NearlyEqual(distinct * identity, distinct), "A * identity is A");
+    Check(NearlyEqual(identity * distinct, distinct), "identity * A is A");
 
-    Check(NearlyEqual(
-        MakeTranslation(4.0f, 5.0f, 6.0f) * MakeTranslation(1.0f, 2.0f, 3.0f),
+    Check(NearlyEqual(MakeTranslation(4.0f, 5.0f, 6.0f) * MakeTranslation(1.0f, 2.0f, 3.0f),
                       MakeTranslation(5.0f, 7.0f, 9.0f)),
           "two translations add up");
 
@@ -334,8 +313,7 @@ void TestRotationX() {
     expected.m[2][1] = -1.0f;
     expected.m[2][2] = 0.0f;
 
-    Check(NearlyEqual(ezse::RotationX(0.0f), ezse::Mat4{}),
-          "RotationX by zero is the identity");
+    Check(NearlyEqual(ezse::RotationX(0.0f), ezse::Mat4{}), "RotationX by zero is the identity");
     Check(NearlyEqual(ezse::RotationX(c_quarterTurn), expected),
           "RotationX by a quarter turn moves Y onto Z");
     Check(NearlyEqual(ezse::RotationX(0.3f) * ezse::RotationX(0.5f), ezse::RotationX(0.8f)),
@@ -352,8 +330,7 @@ void TestRotationY() {
     expected.m[0][2] = -1.0f;
     expected.m[0][0] = 0.0f;
 
-    Check(NearlyEqual(ezse::RotationY(0.0f), ezse::Mat4{}),
-          "RotationY by zero is the identity");
+    Check(NearlyEqual(ezse::RotationY(0.0f), ezse::Mat4{}), "RotationY by zero is the identity");
     Check(NearlyEqual(ezse::RotationY(c_quarterTurn), expected),
           "RotationY by a quarter turn moves Z onto X");
     Check(NearlyEqual(ezse::RotationY(0.3f) * ezse::RotationY(0.5f), ezse::RotationY(0.8f)),
@@ -370,8 +347,7 @@ void TestRotationZ() {
     expected.m[1][0] = -1.0f;
     expected.m[1][1] = 0.0f;
 
-    Check(NearlyEqual(ezse::RotationZ(0.0f), ezse::Mat4{}),
-          "RotationZ by zero is the identity");
+    Check(NearlyEqual(ezse::RotationZ(0.0f), ezse::Mat4{}), "RotationZ by zero is the identity");
     Check(NearlyEqual(ezse::RotationZ(c_quarterTurn), expected),
           "RotationZ by a quarter turn moves X onto Y");
     Check(NearlyEqual(ezse::RotationZ(0.3f) * ezse::RotationZ(0.5f), ezse::RotationZ(0.8f)),
@@ -386,9 +362,9 @@ void TestTransformDirection() {
 
     Check(NearlyEqual(ezse::TransformDirection(ezse::Mat4{}, forward), forward),
           "TransformDirection: the identity matrix leaves a direction unchanged");
-    Check(NearlyEqual(ezse::TransformDirection(MakeTranslation(5.0f, 6.0f, 7.0f), forward),
-                      forward),
-          "TransformDirection: a translation does not move a direction");
+    Check(
+        NearlyEqual(ezse::TransformDirection(MakeTranslation(5.0f, 6.0f, 7.0f), forward), forward),
+        "TransformDirection: a translation does not move a direction");
     // A quarter turn to the left around Y takes forward (-Z) to -X.
     Check(NearlyEqual(ezse::TransformDirection(ezse::RotationY(quarterTurn), forward),
                       ezse::Vec3{-1.0f, 0.0f, 0.0f}),
@@ -414,8 +390,7 @@ void TestTransformVector() {
     const ezse::Vec4 direction{4.0f, 5.0f, 6.0f, 0.0f};
     const ezse::Mat4 translation = MakeTranslation(1.0f, 2.0f, 3.0f);
 
-    Check(NearlyEqual(ezse::Mat4{} * point, point),
-          "the identity leaves a vector unchanged");
+    Check(NearlyEqual(ezse::Mat4{} * point, point), "the identity leaves a vector unchanged");
     Check(NearlyEqual(translation * point, ezse::Vec4{5.0f, 7.0f, 9.0f, 1.0f}),
           "a translation moves a point (w = 1)");
     Check(NearlyEqual(translation * direction, direction),
@@ -437,8 +412,8 @@ void TestLookAt() {
           "LookAt from (0, 0, 3) to the origin is a translation by (0, 0, -3)");
 
     // A camera at (1, 2, 3) looking along +X: its right is +Z in the world, its up is +Y.
-    const ezse::Mat4 alongX = ezse::LookAt(ezse::Vec3{1.0f, 2.0f, 3.0f},
-                                           ezse::Vec3{5.0f, 2.0f, 3.0f}, up);
+    const ezse::Mat4 alongX =
+        ezse::LookAt(ezse::Vec3{1.0f, 2.0f, 3.0f}, ezse::Vec3{5.0f, 2.0f, 3.0f}, up);
     Check(NearlyEqual(alongX * ezse::Vec4{1.0f, 2.0f, 3.0f, 1.0f},
                       ezse::Vec4{0.0f, 0.0f, 0.0f, 1.0f}),
           "LookAt moves the eye to the origin");
@@ -459,8 +434,8 @@ void TestLookAt() {
           "LookAt straightens an up that is not perpendicular and not of length 1");
 
     // An arbitrary camera: the eye goes to the origin, the target to (0, 0, -distance).
-    const ezse::Mat4 tilted = ezse::LookAt(ezse::Vec3{2.0f, 1.0f, 5.0f},
-                                           ezse::Vec3{-1.0f, 0.0f, -2.0f}, up);
+    const ezse::Mat4 tilted =
+        ezse::LookAt(ezse::Vec3{2.0f, 1.0f, 5.0f}, ezse::Vec3{-1.0f, 0.0f, -2.0f}, up);
     Check(NearlyEqual(tilted * ezse::Vec4{2.0f, 1.0f, 5.0f, 1.0f},
                       ezse::Vec4{0.0f, 0.0f, 0.0f, 1.0f}),
           "LookAt with a tilted view moves the eye to the origin");
@@ -511,23 +486,23 @@ void TestPerspective() {
     const float halfHeight = nearPlane * std::tan(fovY / 2.0f);
     const float halfWidth = halfHeight * aspect;
 
-    const ezse::Vec4 nearCenter = PerspectiveDivide(
-        projection * ezse::Vec4{0.0f, 0.0f, -nearPlane, 1.0f});
+    const ezse::Vec4 nearCenter =
+        PerspectiveDivide(projection * ezse::Vec4{0.0f, 0.0f, -nearPlane, 1.0f});
     Check(NearlyEqual(nearCenter, ezse::Vec4{0.0f, 0.0f, -1.0f, 1.0f}),
           "Perspective maps the center of the near plane to depth -1");
 
-    const ezse::Vec4 farCenter = PerspectiveDivide(
-        projection * ezse::Vec4{0.0f, 0.0f, -farPlane, 1.0f});
+    const ezse::Vec4 farCenter =
+        PerspectiveDivide(projection * ezse::Vec4{0.0f, 0.0f, -farPlane, 1.0f});
     Check(NearlyEqual(farCenter, ezse::Vec4{0.0f, 0.0f, 1.0f, 1.0f}),
           "Perspective maps the center of the far plane to depth 1");
 
-    const ezse::Vec4 nearTop = PerspectiveDivide(
-        projection * ezse::Vec4{0.0f, halfHeight, -nearPlane, 1.0f});
+    const ezse::Vec4 nearTop =
+        PerspectiveDivide(projection * ezse::Vec4{0.0f, halfHeight, -nearPlane, 1.0f});
     Check(NearlyEqual(nearTop, ezse::Vec4{0.0f, 1.0f, -1.0f, 1.0f}),
           "Perspective maps the top edge of the near plane to y = 1");
 
-    const ezse::Vec4 nearRight = PerspectiveDivide(
-        projection * ezse::Vec4{halfWidth, 0.0f, -nearPlane, 1.0f});
+    const ezse::Vec4 nearRight =
+        PerspectiveDivide(projection * ezse::Vec4{halfWidth, 0.0f, -nearPlane, 1.0f});
     Check(NearlyEqual(nearRight, ezse::Vec4{1.0f, 0.0f, -1.0f, 1.0f}),
           "Perspective maps the right edge of the near plane to x = 1");
 
@@ -558,24 +533,24 @@ void TestMat4Inverse() {
                       ezse::Scale(ezse::Vec3{0.5f, 0.25f, 2.0f})),
           "Inverse of Scale(s) is Scale(1 / s)");
 
-    const ezse::Quat rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}),
-                                                0.7f);
+    const ezse::Quat rotation =
+        ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.7f);
     Check(NearlyEqual(ezse::Inverse(ezse::Rotation(rotation)),
                       ezse::Rotation(ezse::Conjugate(rotation))),
           "Inverse of a rotation is the rotation of the conjugate");
 
     // A model matrix as the Engine builds it: translation * rotation * scale.
     const ezse::Vec3 scale{2.0f, 0.5f, 3.0f};
-    const ezse::Mat4 model = ezse::Translation(offset) * ezse::Rotation(rotation) * ezse::Scale(
-        scale);
+    const ezse::Mat4 model =
+        ezse::Translation(offset) * ezse::Rotation(rotation) * ezse::Scale(scale);
     const ezse::Mat4 inverse = ezse::Inverse(model);
     Check(NearlyEqual(model * inverse, identity),
           "M * Inverse(M) is the identity for a model matrix");
     Check(NearlyEqual(inverse * model, identity),
           "Inverse(M) * M is the identity for a model matrix");
-    Check(NearlyEqual(inverse,
-                      ezse::Scale(ezse::Vec3{0.5f, 2.0f, 1.0f / 3.0f}) *
-                          ezse::Rotation(ezse::Conjugate(rotation)) * ezse::Translation(-offset)),
+    Check(NearlyEqual(inverse, ezse::Scale(ezse::Vec3{0.5f, 2.0f, 1.0f / 3.0f}) *
+                                   ezse::Rotation(ezse::Conjugate(rotation)) *
+                                   ezse::Translation(-offset)),
           "Inverse of T * R * S is S^-1 * R^-1 * T^-1: the order turns around");
     Check(NearlyEqual(ezse::Inverse(inverse), model), "Inverse(Inverse(M)) is M");
 
@@ -587,9 +562,9 @@ void TestMat4Inverse() {
     Check(NearlyEqual(ezse::Inverse(ezse::Scale(ezse::Vec3{1.0f, 0.0f, 1.0f})), identity),
           "Inverse of a matrix with a scale of 0 returns the identity");
     const ezse::Mat4 dependentRows{{
-        { 1.0f,  2.0f,  3.0f,  4.0f},
-        { 5.0f,  6.0f,  7.0f,  8.0f},
-        { 9.0f, 10.0f, 11.0f, 12.0f},
+        {1.0f, 2.0f, 3.0f, 4.0f},
+        {5.0f, 6.0f, 7.0f, 8.0f},
+        {9.0f, 10.0f, 11.0f, 12.0f},
         {13.0f, 14.0f, 15.0f, 16.0f},
     }};
     Check(NearlyEqual(ezse::Inverse(dependentRows), identity),
@@ -667,14 +642,15 @@ void TestQuatMultiply() {
           "a * b turns like the matrices: first b, then a");
     Check(!NearlyEqual(aroundY * aroundX, aroundX * aroundY),
           "the order of multiplying matters: a * b is not b * a");
-    Check(NearlyEqual(ezse::Quat{} * aroundX, aroundX) && NearlyEqual(aroundX * ezse::Quat{},
-                                                                      aroundX),
+    Check(NearlyEqual(ezse::Quat{} * aroundX, aroundX) &&
+              NearlyEqual(aroundX * ezse::Quat{}, aroundX),
           "multiplying with the default Quat changes nothing");
 }
 
 void TestQuatDotLengthNormalize() {
     Check(NearlyEqual(
-        ezse::Dot(ezse::Quat{1.0f, 2.0f, 3.0f, 4.0f}, ezse::Quat{5.0f, 6.0f, 7.0f, 8.0f}), 70.0f),
+              ezse::Dot(ezse::Quat{1.0f, 2.0f, 3.0f, 4.0f}, ezse::Quat{5.0f, 6.0f, 7.0f, 8.0f}),
+              70.0f),
           "Dot multiplies the four parts and adds them up");
     Check(NearlyEqual(ezse::Length(ezse::Quat{1.0f, 2.0f, 2.0f, 4.0f}), 5.0f),
           "Length is the square root of the sum of the squares");
@@ -732,9 +708,9 @@ ezse::Mat4 EulerMatrix(const ezse::Vec3& angles) {
 void TestQuatFromEuler() {
     Check(NearlyEqual(ezse::FromEuler(ezse::Vec3{}), ezse::Quat{}),
           "FromEuler of zero angles does not turn");
-    Check(NearlyEqual(ezse::FromEuler(ezse::Vec3{0.0f, 0.6f, 0.0f}),
-                      ezse::AxisAngle(c_axisY, 0.6f)),
-          "FromEuler with only yaw is a turn around Y");
+    Check(
+        NearlyEqual(ezse::FromEuler(ezse::Vec3{0.0f, 0.6f, 0.0f}), ezse::AxisAngle(c_axisY, 0.6f)),
+        "FromEuler with only yaw is a turn around Y");
 
     const ezse::Vec3 angles{0.4f, -1.1f, 0.25f};
     Check(NearlyEqual(ezse::Rotation(ezse::FromEuler(angles)), EulerMatrix(angles)),

@@ -62,22 +62,15 @@ void LightSystem::Update(World& world, float) {
                 break;
             case LightType::Point:
                 m_pointLights.push_back(
-                    PointLight{
-                        Position(worldMatrix),
-                        light.color * light.intensity,
-                        light.range
-                    });
+                    PointLight{Position(worldMatrix), light.color * light.intensity, light.range});
                 break;
             case LightType::Spot:
-                m_spotLights.push_back(
-                    SpotLight{
-                        .position = Position(worldMatrix),
-                        .direction = Forward(worldMatrix),
-                        .color = light.color * light.intensity,
-                        .range = light.range,
-                        .innerAngle = light.innerAngle,
-                        .outerAngle = light.outerAngle
-                    });
+                m_spotLights.push_back(SpotLight{.position = Position(worldMatrix),
+                                                 .direction = Forward(worldMatrix),
+                                                 .color = light.color * light.intensity,
+                                                 .range = light.range,
+                                                 .innerAngle = light.innerAngle,
+                                                 .outerAngle = light.outerAngle});
                 break;
         }
     }

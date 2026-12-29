@@ -16,8 +16,8 @@ struct SceneMaterial {
     Vec3 baseColor = {1.0f, 1.0f, 1.0f};
 };
 
-// A part of a mesh with one material (a primitive in glTF). material is an index into SceneData::materials,
-// or -1 for the default material.
+// A part of a mesh with one material (a primitive in glTF). material is an index into
+// SceneData::materials, or -1 for the default material.
 struct SceneSubmesh {
     MeshData mesh;
     int material = -1;
@@ -32,8 +32,8 @@ struct SceneMesh {
 // its own transform stacked on those of all its parents.
 struct SceneNode {
     std::string name;
-    std::size_t mesh = 0;  // index into SceneData::meshes
-    Transform transform;   // in the world
+    std::size_t mesh = 0; // index into SceneData::meshes
+    Transform transform;  // in the world
 };
 
 struct SceneData {

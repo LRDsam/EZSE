@@ -121,8 +121,7 @@ void TestGetLivingEntity() {
     Check(entities.GetLivingEntity(first.id) == ezse::Entity{},
           "GetLivingEntity: nothing for a destroyed entity");
     const ezse::Entity next = entities.CreateEntity();
-    Check(entities.GetLivingEntity(next.id) == next,
-          "GetLivingEntity: the new entity after reuse");
+    Check(entities.GetLivingEntity(next.id) == next, "GetLivingEntity: the new entity after reuse");
 }
 
 void TestInvalidEntity() {
@@ -527,8 +526,8 @@ bool SameList(std::span<const ezse::Entity> first, std::span<const ezse::Entity>
 void TestSystemManagerAdd() {
     ezse::SystemManager systems;
     int counter = 0;
-    CountingSystem& counting = systems.Add<CountingSystem>(ezse::SystemPhase::Simulation,
-                                                           c_simulationUpdate, counter);
+    CountingSystem& counting =
+        systems.Add<CountingSystem>(ezse::SystemPhase::Simulation, c_simulationUpdate, counter);
     counter = 7;
     Check(counting.counter == 7, "SystemManager Add: a reference argument stays a reference");
 
@@ -653,8 +652,8 @@ void TestWorldSystems() {
     ezse::World world;
     world.RegisterComponent<Health>();
     world.RegisterComponent<Speed>();
-    PlainSystem& healthSystem = world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update,
-                                                             ezse::MakeSignature<Health>());
+    PlainSystem& healthSystem =
+        world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update, ezse::MakeSignature<Health>());
 
     const ezse::Entity healthy = world.CreateEntity();
     const ezse::Entity fast = world.CreateEntity();
@@ -674,8 +673,8 @@ void TestWorldSystems() {
 void TestWorldDestroyEntity() {
     ezse::World world;
     world.RegisterComponent<Health>();
-    PlainSystem& healthSystem = world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update,
-                                                             ezse::MakeSignature<Health>());
+    PlainSystem& healthSystem =
+        world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update, ezse::MakeSignature<Health>());
 
     const ezse::Entity first = world.CreateEntity();
     const ezse::Entity second = world.CreateEntity();
@@ -728,8 +727,8 @@ void TestWorldAddSystemLater() {
     world.AddComponent(destroyed, Health{30});
     world.DestroyEntity(destroyed);
 
-    PlainSystem& healthSystem = world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update,
-                                                             ezse::MakeSignature<Health>());
+    PlainSystem& healthSystem =
+        world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update, ezse::MakeSignature<Health>());
     Check(SystemHas(healthSystem, first) && SystemHas(healthSystem, second),
           "World AddSystem: a later system gets the existing entities it matches");
     Check(!SystemHas(healthSystem, destroyed),
@@ -782,9 +781,8 @@ void TestWorldEmptySignatureSystem() {
 
     std::vector<int> numbers;
     std::vector<float> deltaTimes;
-    LoggingSystem& logging =
-        world.AddSystem<LoggingSystem>(ezse::SimulationGroup::Update, ezse::MakeSignature<>(), 7,
-                                       numbers, deltaTimes);
+    LoggingSystem& logging = world.AddSystem<LoggingSystem>(
+        ezse::SimulationGroup::Update, ezse::MakeSignature<>(), 7, numbers, deltaTimes);
     Check(logging.GetEntities().empty(),
           "World AddSystem: a later system with an empty signature gets no entities");
 
@@ -924,8 +922,8 @@ void TestWorldSharedQuery() {
     Check(&world.AddQuery(ezse::MakeSignature<Health, Speed>()) != &first,
           "World AddQuery: another signature gives another query");
 
-    PlainSystem& system = world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update,
-                                                       ezse::MakeSignature<Health>());
+    PlainSystem& system =
+        world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update, ezse::MakeSignature<Health>());
     PlainSystem& other = world.AddSystem<PlainSystem>(ezse::PresentationGroup::Update,
                                                       ezse::MakeSignature<Health>());
     Check(SameList(system.GetEntities(), first.GetEntities()),
@@ -933,8 +931,8 @@ void TestWorldSharedQuery() {
     Check(SameList(system.GetEntities(), other.GetEntities()),
           "World AddSystem: systems with the same signature share their query");
 
-    PlainSystem& moving = world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update,
-                                                       ezse::MakeSignature<Speed>());
+    PlainSystem& moving =
+        world.AddSystem<PlainSystem>(ezse::SimulationGroup::Update, ezse::MakeSignature<Speed>());
     const ezse::Query& speedQuery = world.AddQuery(ezse::MakeSignature<Speed>());
     Check(SameList(moving.GetEntities(), speedQuery.GetEntities()),
           "World AddQuery: a query shares the query of a system added before it");
@@ -969,7 +967,9 @@ public:
 // Writes "resource" to a log when it is destroyed.
 struct LoggedResource {
     explicit LoggedResource(std::vector<std::string>& log) : log(log) {}
-    ~LoggedResource() { log.push_back("resource"); }
+    ~LoggedResource() {
+        log.push_back("resource");
+    }
     LoggedResource(const LoggedResource&) = delete;
     LoggedResource& operator=(const LoggedResource&) = delete;
 
@@ -982,7 +982,9 @@ class ResourceUsingSystem : public ezse::System {
 public:
     ResourceUsingSystem(LoggedResource& resource, std::vector<std::string>& log)
         : m_resource(resource), m_log(log) {}
-    ~ResourceUsingSystem() override { m_log.push_back("system"); }
+    ~ResourceUsingSystem() override {
+        m_log.push_back("system");
+    }
 
 protected:
     void Update(ezse::World&, float) override {}
@@ -1045,10 +1047,8 @@ void TestWorldResources() {
     {
         ezse::World world;
         LoggedResource& resource = world.AddResource<LoggedResource>(log);
-        world.AddSystem<ResourceUsingSystem>(ezse::SimulationGroup::Update,
-                                             ezse::MakeSignature<>(),
-                                             resource,
-                                             log);
+        world.AddSystem<ResourceUsingSystem>(ezse::SimulationGroup::Update, ezse::MakeSignature<>(),
+                                             resource, log);
     }
     Check(log == std::vector<std::string>{"system", "resource"},
           "World resources: the systems are destroyed before the resources");

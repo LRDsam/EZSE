@@ -10,8 +10,8 @@ namespace ezse {
 
 namespace {
 
-constexpr int c_axisBits = 21;                                              // 3 * 21 = 63 bits
-constexpr std::uint64_t c_axisMask = (std::uint64_t{1} << c_axisBits) - 1;  // 21 ones: 0x1FFFFF
+constexpr int c_axisBits = 21;                                             // 3 * 21 = 63 bits
+constexpr std::uint64_t c_axisMask = (std::uint64_t{1} << c_axisBits) - 1; // 21 ones: 0x1FFFFF
 
 } // namespace
 
@@ -26,11 +26,7 @@ void SpatialHash::Insert(std::uint32_t id, const Aabb& bounds) {
     }
     const CellRange cells = CellsOf(bounds);
     AddToCells(id, cells);
-    m_entries[id] = Entry{
-        .bounds = bounds,
-        .cells = cells,
-        .inserted = true
-    };
+    m_entries[id] = Entry{.bounds = bounds, .cells = cells, .inserted = true};
 }
 
 void SpatialHash::Move(std::uint32_t id, const Aabb& bounds) {
@@ -91,12 +87,12 @@ SpatialHash::RayWalk::RayWalk(const SpatialHash& hash, const Ray& ray, float max
 
     m_cell = hash.CellOf(ray.origin);
 
-    StartAxis(ray.origin.x, ray.direction.x, m_cell.x, hash.m_cellSize,
-              m_step.x, m_nextBoundary.x, m_boundaryDistance.x);
-    StartAxis(ray.origin.y, ray.direction.y, m_cell.y, hash.m_cellSize,
-              m_step.y, m_nextBoundary.y, m_boundaryDistance.y);
-    StartAxis(ray.origin.z, ray.direction.z, m_cell.z, hash.m_cellSize,
-              m_step.z, m_nextBoundary.z, m_boundaryDistance.z);
+    StartAxis(ray.origin.x, ray.direction.x, m_cell.x, hash.m_cellSize, m_step.x, m_nextBoundary.x,
+              m_boundaryDistance.x);
+    StartAxis(ray.origin.y, ray.direction.y, m_cell.y, hash.m_cellSize, m_step.y, m_nextBoundary.y,
+              m_boundaryDistance.y);
+    StartAxis(ray.origin.z, ray.direction.z, m_cell.z, hash.m_cellSize, m_step.z, m_nextBoundary.z,
+              m_boundaryDistance.z);
 }
 
 std::optional<std::span<const std::uint32_t>> SpatialHash::RayWalk::Next() {
@@ -130,18 +126,13 @@ void SpatialHash::RayWalk::ClipTo(float distance) {
 }
 
 SpatialHash::Cell SpatialHash::CellOf(const Vec3& position) const {
-    return Cell{
-        .x = static_cast<std::int32_t>(std::floor(position.x / m_cellSize)),
-        .y = static_cast<std::int32_t>(std::floor(position.y / m_cellSize)),
-        .z = static_cast<std::int32_t>(std::floor(position.z / m_cellSize))
-    };
+    return Cell{.x = static_cast<std::int32_t>(std::floor(position.x / m_cellSize)),
+                .y = static_cast<std::int32_t>(std::floor(position.y / m_cellSize)),
+                .z = static_cast<std::int32_t>(std::floor(position.z / m_cellSize))};
 }
 
 SpatialHash::CellRange SpatialHash::CellsOf(const Aabb& bounds) const {
-    return CellRange{
-        .min = CellOf(bounds.min),
-        .max = CellOf(bounds.max)
-    };
+    return CellRange{.min = CellOf(bounds.min), .max = CellOf(bounds.max)};
 }
 
 std::uint64_t SpatialHash::KeyOf(const Cell& cell) {
@@ -188,9 +179,8 @@ void SpatialHash::RemoveFromCells(std::uint32_t id, const CellRange& cells) {
     }
 }
 
-void SpatialHash::RayWalk::StartAxis(float origin, float direction,
-                                     std::int32_t cell, float cellSize,
-                                     std::int32_t& step, float& nextBoundary,
+void SpatialHash::RayWalk::StartAxis(float origin, float direction, std::int32_t cell,
+                                     float cellSize, std::int32_t& step, float& nextBoundary,
                                      float& boundaryDistance) {
     if (direction > 0.0f) {
         step = 1;

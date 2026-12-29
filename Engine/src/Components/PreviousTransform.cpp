@@ -5,9 +5,8 @@
 namespace ezse {
 
 void EnableInterpolation(World& world, Entity entity) {
-    world.AddComponent<PreviousTransform>(
-        entity,
-        PreviousTransform{world.GetComponent<Transform>(entity)});
+    world.AddComponent<PreviousTransform>(entity,
+                                          PreviousTransform{world.GetComponent<Transform>(entity)});
 }
 
 void ResetInterpolation(World& world, Entity entity) {

@@ -37,10 +37,8 @@ void EntitySet::Remove(Entity entity) {
 }
 
 bool EntitySet::Contains(Entity entity) const {
-    return entity.id != 0 &&
-        entity.id <= m_sparse.size() &&
-        m_sparse[entity.id - 1] != 0 &&
-        m_entities[m_sparse[entity.id - 1] - 1] == entity;
+    return entity.id != 0 && entity.id <= m_sparse.size() && m_sparse[entity.id - 1] != 0 &&
+           m_entities[m_sparse[entity.id - 1] - 1] == entity;
 }
 
 std::span<const Entity> EntitySet::GetEntities() const {

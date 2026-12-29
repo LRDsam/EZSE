@@ -10,10 +10,7 @@ namespace {
 // ComputeBounds would then call itself forever.
 Aabb BoundsOf(const Sphere& sphere) {
     const Vec3 extent{sphere.radius, sphere.radius, sphere.radius};
-    return Aabb{
-        .min = sphere.center - extent,
-        .max = sphere.center + extent
-    };
+    return Aabb{.min = sphere.center - extent, .max = sphere.center + extent};
 }
 
 Aabb BoundsOf(const Box& box) {
@@ -23,15 +20,10 @@ Aabb BoundsOf(const Box& box) {
     const Vec3 z = Rotate(box.rotation, Vec3{0.0f, 0.0f, box.halfExtents.z});
     // Each corner is center +- x +- y +- z. On each axis of the world, the furthest corner is the
     // one where all three point the same way: the sum of their absolute values.
-    const Vec3 extent{
-        std::abs(x.x) + std::abs(y.x) + std::abs(z.x),
-        std::abs(x.y) + std::abs(y.y) + std::abs(z.y),
-        std::abs(x.z) + std::abs(y.z) + std::abs(z.z)
-    };
-    return Aabb{
-        .min = box.center - extent,
-        .max = box.center + extent
-    };
+    const Vec3 extent{std::abs(x.x) + std::abs(y.x) + std::abs(z.x),
+                      std::abs(x.y) + std::abs(y.y) + std::abs(z.y),
+                      std::abs(x.z) + std::abs(y.z) + std::abs(z.z)};
+    return Aabb{.min = box.center - extent, .max = box.center + extent};
 }
 
 Aabb BoundsOf(const Capsule& capsule) {
@@ -39,12 +31,10 @@ Aabb BoundsOf(const Capsule& capsule) {
     // furthest end is upAxis' part on that axis, without its sign, times halfHeight. The half
     // sphere around that end reaches radius further on every axis.
     const Vec3 upAxis = Rotate(capsule.rotation, Vec3::Up);
-    const Vec3 extents = Vec3{std::abs(upAxis.x), std::abs(upAxis.y), std::abs(upAxis.z)} *
-        capsule.halfHeight + Vec3{capsule.radius, capsule.radius, capsule.radius};
-    return Aabb{
-        .min = capsule.center - extents,
-        .max = capsule.center + extents
-    };
+    const Vec3 extents =
+        Vec3{std::abs(upAxis.x), std::abs(upAxis.y), std::abs(upAxis.z)} * capsule.halfHeight +
+        Vec3{capsule.radius, capsule.radius, capsule.radius};
+    return Aabb{.min = capsule.center - extents, .max = capsule.center + extents};
 }
 
 // Named apart from CoreSupport for the same reason as BoundsOf. The core of a sphere is one point,
@@ -59,11 +49,9 @@ Vec3 CoreSupportOf(const Box& box, const Vec3& direction) {
     // of that axis: the furthest corner takes the sign of the direction on each axis. On an axis
     // where the direction is 0 both signs are as far; >= keeps it a corner.
     const Vec3 localDirection = Rotate(Conjugate(box.rotation), direction);
-    const Vec3 localCorner{
-        .x = localDirection.x >= 0.0f ? box.halfExtents.x : -box.halfExtents.x,
-        .y = localDirection.y >= 0.0f ? box.halfExtents.y : -box.halfExtents.y,
-        .z = localDirection.z >= 0.0f ? box.halfExtents.z : -box.halfExtents.z
-    };
+    const Vec3 localCorner{.x = localDirection.x >= 0.0f ? box.halfExtents.x : -box.halfExtents.x,
+                           .y = localDirection.y >= 0.0f ? box.halfExtents.y : -box.halfExtents.y,
+                           .z = localDirection.z >= 0.0f ? box.halfExtents.z : -box.halfExtents.z};
     return box.center + Rotate(box.rotation, localCorner);
 }
 

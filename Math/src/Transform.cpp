@@ -91,9 +91,11 @@ Mat4 LookAt(const Vec3& eye, const Vec3& target, const Vec3& up) {
 
     // The camera axes are the rows: m[column][row].
     Mat4 view;
+    // clang-format off
     view.m[0][0] = r.x;  view.m[1][0] = r.y;  view.m[2][0] = r.z;
     view.m[0][1] = u.x;  view.m[1][1] = u.y;  view.m[2][1] = u.z;
     view.m[0][2] = -f.x; view.m[1][2] = -f.y; view.m[2][2] = -f.z;
+    // clang-format on
 
     // Move eye to the origin first: the rotation of -eye.
     view.m[3][0] = -Dot(r, eye);

@@ -17,7 +17,8 @@ inline std::uint32_t NextResourceType() {
     return next++;
 }
 
-template <typename T> std::uint32_t ResourceType() {
+template <typename T>
+std::uint32_t ResourceType() {
     static const std::uint32_t type = NextResourceType();
     return type;
 }

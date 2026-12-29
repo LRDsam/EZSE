@@ -14,8 +14,8 @@ constexpr float c_parallelEpsilon = 1e-8f;
 // Narrows [tEnter, tExit] to where the ray is between min and max on one axis (one "slab" of the
 // box). Returns false when the ray misses the slab, so it misses the box. enterAxis becomes axis
 // when the ray enters this slab later than the ones before.
-bool ClipToSlab(float origin, float direction, float min, float max, int axis,
-                float& tEnter, float& tExit, int& enterAxis) {
+bool ClipToSlab(float origin, float direction, float min, float max, int axis, float& tEnter,
+                float& tExit, int& enterAxis) {
     if (std::abs(direction) < c_parallelEpsilon) {
         // Parallel to the slab: inside it along the whole ray, or never.
         return origin >= min && origin <= max;
@@ -73,9 +73,8 @@ std::optional<RaycastHit> RaycastSphere(const Ray& ray, float maxDistance, const
         return std::nullopt;
     }
     const Vec3 point = ray.origin + ray.direction * t;
-    return RaycastHit{.point = point,
-                      .normal = (point - sphere.center) * (1.0f / sphere.radius),
-                      .distance = t};
+    return RaycastHit{
+        .point = point, .normal = (point - sphere.center) * (1.0f / sphere.radius), .distance = t};
 }
 
 std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Box& box) {
@@ -93,12 +92,12 @@ std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Bo
     float tEnter = 0.0f;
     float tExit = maxDistance;
     int enterAxis = -1;
-    if (!ClipToSlab(localRay.origin.x, localRay.direction.x, min.x, max.x, 0,
-                    tEnter, tExit, enterAxis) ||
-        !ClipToSlab(localRay.origin.y, localRay.direction.y, min.y, max.y, 1,
-                    tEnter, tExit, enterAxis) ||
-        !ClipToSlab(localRay.origin.z, localRay.direction.z, min.z, max.z, 2,
-                    tEnter, tExit, enterAxis)) {
+    if (!ClipToSlab(localRay.origin.x, localRay.direction.x, min.x, max.x, 0, tEnter, tExit,
+                    enterAxis) ||
+        !ClipToSlab(localRay.origin.y, localRay.direction.y, min.y, max.y, 1, tEnter, tExit,
+                    enterAxis) ||
+        !ClipToSlab(localRay.origin.z, localRay.direction.z, min.z, max.z, 2, tEnter, tExit,
+                    enterAxis)) {
         return std::nullopt;
     }
 
@@ -111,9 +110,9 @@ std::optional<RaycastHit> RaycastBox(const Ray& ray, float maxDistance, const Bo
     // along +x enters through the -x face. Still as the box sees it.
     Vec3 localNormal{};
     switch (enterAxis) {
-    case 0: localNormal.x = localRay.direction.x > 0.0f ? -1.0f : 1.0f; break;
-    case 1: localNormal.y = localRay.direction.y > 0.0f ? -1.0f : 1.0f; break;
-    default: localNormal.z = localRay.direction.z > 0.0f ? -1.0f : 1.0f; break;
+        case 0:  localNormal.x = localRay.direction.x > 0.0f ? -1.0f : 1.0f; break;
+        case 1:  localNormal.y = localRay.direction.y > 0.0f ? -1.0f : 1.0f; break;
+        default: localNormal.z = localRay.direction.z > 0.0f ? -1.0f : 1.0f; break;
     }
     return RaycastHit{.point = ray.origin + ray.direction * tEnter,
                       .normal = Rotate(box.rotation, localNormal),

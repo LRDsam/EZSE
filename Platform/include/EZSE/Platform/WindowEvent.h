@@ -42,11 +42,7 @@ struct MouseScrolled {
 };
 
 // One of the structs above. Add a new kind of event to this list.
-using WindowEvent = std::variant<FramebufferResized,
-                                 KeyPressed,
-                                 KeyReleased,
-                                 MouseButtonPressed,
-                                 MouseButtonReleased,
-                                 MouseScrolled>;
+using WindowEvent = std::variant<FramebufferResized, KeyPressed, KeyReleased, MouseButtonPressed,
+                                 MouseButtonReleased, MouseScrolled>;
 
 } // namespace ezse

@@ -8,8 +8,8 @@
 
 namespace ezse {
 
-WorldMatrixSystem::WorldMatrixSystem(const SimulationTime& simulationTime) :
-    m_simulationTime(simulationTime) {}
+WorldMatrixSystem::WorldMatrixSystem(const SimulationTime& simulationTime)
+    : m_simulationTime(simulationTime) {}
 
 void WorldMatrixSystem::Update(World& world, float) {
     for (Entity entity : GetEntities()) {

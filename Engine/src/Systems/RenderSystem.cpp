@@ -22,8 +22,7 @@ void RenderSystem::Update(World& world, float) {
 
     for (const Entity entity : GetEntities()) {
         const MeshRenderer& meshRenderer = world.GetComponent<MeshRenderer>(entity);
-        m_renderer.DrawMesh(meshRenderer.mesh,
-                            meshRenderer.material,
+        m_renderer.DrawMesh(meshRenderer.mesh, meshRenderer.material,
                             world.GetComponent<WorldMatrix>(entity).matrix);
     }
 }

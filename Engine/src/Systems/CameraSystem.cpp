@@ -24,14 +24,13 @@ void CameraSystem::Update(World& world, float) {
         return;
     }
 
-    const float aspect = static_cast<float>(framebufferSize.width) /
-                         static_cast<float>(framebufferSize.height);
+    const float aspect =
+        static_cast<float>(framebufferSize.width) / static_cast<float>(framebufferSize.height);
     const Camera& camera = world.GetComponent<Camera>(cameraEntity);
     const WorldMatrix& worldMatrix = world.GetComponent<WorldMatrix>(cameraEntity);
-    m_renderer.SetCamera(
-        Inverse(worldMatrix.matrix),
-        Perspective(camera.fovY, aspect, camera.nearPlane, camera.farPlane),
-        Position(worldMatrix));
+    m_renderer.SetCamera(Inverse(worldMatrix.matrix),
+                         Perspective(camera.fovY, aspect, camera.nearPlane, camera.farPlane),
+                         Position(worldMatrix));
 }
 
 } // namespace ezse
