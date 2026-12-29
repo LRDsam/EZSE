@@ -163,11 +163,21 @@ Regels die de Renderer herbruikbaar houden:
 - Handles: een struct per soort met een `std::uint32_t id`, `0` is ongeldig. Opslag in een
   `std::vector`, id is de index plus één. Verwijderde plekken blijven leeg en worden niet
   hergebruikt.
-- Opmaak (vastgelegd in de review na fase 1, besluit 309): regels van hoogstens 100 tekens; een
-  vervolgregel staat onder het eerste argument, of 4 spaties verder in als dat niet past. `{` aan
-  het eind van de regel, `} else {` op één regel, `case` één stap in onder `switch`. Accolades
-  van een waarde zonder spaties erbinnen: `Vec3{1.0f, 2.0f, 3.0f}`. Geen spaties aan het eind
-  van een regel.
+- Opmaak: `.clang-format` bepaalt die (besluit 403); in Visual Studio met Ctrl+K, Ctrl+D. Claude
+  draait hem bij elke review, niet op `ThirdParty`. Een komma achter het laatste veld van
+  `Type{...}` zet elk veld op een eigen regel. Alleen een tabel waarvan de kolommen iets zeggen
+  staat tussen `// clang-format off` en `on`.
+- Vaste waarden in een function: `constexpr` als de waarde bij het compileren al vaststaat, anders
+  `const`. Een lokale variabele die niet verandert is altijd `const` (besluit 404).
+- In tests en Sandbox staat `ezse::` altijd voluit, zonder `using`.
+- `auto` alleen waar het type er al staat (`GetComponent<T>`, `Create`) of niemand het voluit wil
+  lezen: iterators, lambda's en tijden van `std::chrono`. Anders het type voluit.
+- Eén resultaat geeft een function terug. Een referentie is er voor wie meerdere dingen aanpast,
+  een leespositie opschuift of een buffer hergebruikt.
+- `struct` voor data, zonder `m_`; `class` zodra er private members zijn, in de volgorde `public`,
+  `protected`, `private`.
+- Bij een getal met een eenheid staat die in het comment (`// meters per second`).
+- Vroeg `return` of `continue` in plaats van diep nesten.
 - Volgorde van includes, met een lege regel tussen de groepen: in een `.cpp` eerst zijn eigen
   header, dan andere headers van EZSE (de eigen module eerst), dan libraries van derden
   (`<imgui.h>`, `<glad/gl.h>`), dan de standaardbibliotheek.
@@ -576,6 +586,8 @@ Regels die de Renderer herbruikbaar houden:
 | 400 | Opdeling van stap 45 | 45a objecten en colliders, 45b de markeringen; door Claude, met tests in `EngineTests`. Geen level in Sandbox: het tekenen wordt gecontroleerd zodra EZPeek een level laadt. Branch `step-45-level` |
 | 401 | Een helling neemt geen snelheid weg (stap 46, 28 december 2026) | op de grond stuurt een helling waar het character op kan lopen alleen de beweging van die tick; de snelheid in `CharacterMoveResult` blijft heel. Aanleiding: EZPeek bouwt met wrijving en versnelling voort op de snelheid van de vorige tick, en hield op 30 graden 0,9 van de 5,5 m/s over. Wie de snelheid elke tick opnieuw zet, zoals ZombieSurvival, merkt niets. Muren, te steile hellingen en alles in de lucht nemen nog wel snelheid weg. Omhoog gaat een character nog steeds iets langzamer. Afgewezen: in de game harder duwen op een helling (verbergt de fout, en elk ander spel houdt hem) |
 | 402 | Een sprong op een helling (stap 46) | in de lucht telt grond waar het character vandaan beweegt niet als landing. Aanleiding: wie in EZPeek rennend een helling van 27 graden op sprong, stond in dezelfde tick weer op de grond, want die was nog binnen bereik van de ground probe |
+| 403 | Opmaak met clang-format (stap 47, 29 december 2026) | `.clang-format` in de hoofdmap, gelijk aan die van EZPeek (besluit 10 daar), vervangt de tekst van besluit 309: LLVM als basis, 100 tekens, afbreken onder het eerste argument, alleen een lege function op één regel, `template` op een eigen regel en overal accolades. Alle code is één keer opgemaakt, ook `Renderer.cpp`. Korte `case`-regels blijven uitgelijnd. Alleen `Key.h` en de matrix in `LookAt` staan tussen `// clang-format off` en `on`. Includes blijven handwerk |
+| 404 | Stijl van de code (stap 47) | dezelfde keuzes als besluit 11 van EZPeek: `constexpr` voor waarden die bij het compileren vaststaan, `ezse::` voluit in tests en Sandbox, één resultaat teruggeven. Uitzonderingen die de engine nodig heeft: `auto` voor iterators, lambda's en tijden, en een referentie voor een leespositie (`NextToken`) of een buffer die hergebruikt wordt (`CollectVertices`). `ParseFloat`, `ParseIndex` en `ParseCorner` in `Obj.cpp` geven nog een `bool` en een referentie; een `std::optional` past beter bij de regel, maar dat is een aparte wijziging |
 | – | Shaderbron | als `std::string_view`, voorlopig als tekst in Sandbox |
 
 ## Huidige stand
@@ -1118,8 +1130,7 @@ vast; een `Mat4` van ons past daar precies op een `mat4`.
 
 ## Daarna
 
-Uit de review na fase 1 (besluit 306), voor de render-kant: in `Renderer.cpp` de regels langer
-dan 100 tekens en de stijl van besluit 309 (`for(`, `MeshHandle{ ... }`, lege regels voor `}`),
+Uit de review na fase 1 (besluit 306), voor de render-kant: in `Renderer.cpp`
 het aanmaken van elke buffer, vertex array en texture loggen met `LogTrace` in plaats van
 `LogInfo` (drie regels per mesh), de shadow map en zijn sampler één keer per pass binden in plaats
 van bij elke `DrawMesh`, en in `CompileShader` de soort shader als woord loggen in plaats van als

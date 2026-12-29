@@ -1,0 +1,25 @@
+# LLVM as the base; only what differs from it is listed.
+BasedOnStyle: LLVM
+
+IndentWidth: 4
+ColumnLimit: 100
+AccessModifierOffset: -4
+IndentCaseLabels: true
+IndentPPDirectives: BeforeHash
+
+PointerAlignment: Left
+
+# Only an empty body stays on one line.
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+AlignConsecutiveShortCaseStatements:
+  Enabled: true
+AlwaysBreakTemplateDeclarations: Yes
+# Rather break inside the parameters than after the return type.
+PenaltyReturnTypeOnItsOwnLine: 1000
+
+# Every if, for and while gets braces.
+InsertBraces: true
+
+# The include groups are kept by hand.
+SortIncludes: Never
