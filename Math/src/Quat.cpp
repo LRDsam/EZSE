@@ -36,7 +36,7 @@ float Length(const Quat& q) {
 }
 
 Quat Normalize(const Quat& q) {
-    const float margin = 1e-6f;
+    constexpr float margin = 1e-6f;
     const float length = Length(q);
     if (length < margin) {
         return Quat{};

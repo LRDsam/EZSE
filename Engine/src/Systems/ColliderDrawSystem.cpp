@@ -20,9 +20,9 @@ void ColliderDrawSystem::Update(World& world, float) {
     if (!m_enabled) {
         return;
     }
-    const Vec3 color{0.0f, 1.0f, 0.0f};
+    constexpr Vec3 color{0.0f, 1.0f, 0.0f};
     // Drawn this much larger, in meters: lines exactly on the faces of a mesh would flicker.
-    const float margin = 0.02f;
+    constexpr float margin = 0.02f;
 
     for (const Entity entity : GetEntities()) {
         const Shape shape =

@@ -205,20 +205,20 @@ std::unique_ptr<Renderer> Renderer::Create(GLLoadFunction loadFunction) {
     glBindBufferBase(GL_UNIFORM_BUFFER, c_lightBindingPoint, renderer->m_lightBuffer);
 
     // Starts with zero point lights, so a frame without SetPointLights reads a count of 0.
-    const PointLightDataArray noPointLights{};
+    constexpr PointLightDataArray noPointLights{};
     glCreateBuffers(1, &renderer->m_pointLightBuffer);
     glNamedBufferStorage(renderer->m_pointLightBuffer, sizeof(PointLightDataArray), &noPointLights,
                          GL_DYNAMIC_STORAGE_BIT);
     glBindBufferBase(GL_UNIFORM_BUFFER, c_pointLightBindingPoint, renderer->m_pointLightBuffer);
 
     // Starts with zero spot lights, so a frame without SetSpotLights reads a count of 0.
-    const SpotLightDataArray noSpotLights{};
+    constexpr SpotLightDataArray noSpotLights{};
     glCreateBuffers(1, &renderer->m_spotLightBuffer);
     glNamedBufferStorage(renderer->m_spotLightBuffer, sizeof(SpotLightDataArray), &noSpotLights,
                          GL_DYNAMIC_STORAGE_BIT);
     glBindBufferBase(GL_UNIFORM_BUFFER, c_spotLightBindingPoint, renderer->m_spotLightBuffer);
 
-    const std::uint8_t whitePixel[] = {255, 255, 255, 255};
+    constexpr std::uint8_t whitePixel[] = {255, 255, 255, 255};
     renderer->m_whiteTexture = renderer->CreateTexture(1, 1, whitePixel);
 
     // Create the shadow map texture
@@ -232,7 +232,7 @@ std::unique_ptr<Renderer> Renderer::Create(GLLoadFunction loadFunction) {
     glTextureParameteri(renderer->m_shadowMap, GL_TEXTURE_SWIZZLE_G, GL_RED);
     glTextureParameteri(renderer->m_shadowMap, GL_TEXTURE_SWIZZLE_B, GL_RED);
 
-    const float borderColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    constexpr float borderColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     glTextureParameterfv(renderer->m_shadowMap, GL_TEXTURE_BORDER_COLOR, borderColor);
 
     // Framebuffer that the shadow pass of the sun draws into
@@ -428,11 +428,11 @@ void Renderer::DestroyTexture(TextureHandle texture) {
 
 ShaderHandle Renderer::CreateShader(std::string_view vertexSource,
                                     std::string_view fragmentSource) {
-    auto vertShader = CompileShader(GL_VERTEX_SHADER, vertexSource);
+    const GLuint vertShader = CompileShader(GL_VERTEX_SHADER, vertexSource);
     if (vertShader == 0) {
         return {};
     }
-    auto fragShader = CompileShader(GL_FRAGMENT_SHADER, fragmentSource);
+    const GLuint fragShader = CompileShader(GL_FRAGMENT_SHADER, fragmentSource);
     if (fragShader == 0) {
         glDeleteShader(vertShader);
         return {};
@@ -575,7 +575,7 @@ void Renderer::BeginShadowPass() {
     glBindFramebuffer(GL_FRAMEBUFFER, m_shadowFramebuffer);
     glViewport(0, 0, c_shadowMapSize, c_shadowMapSize);
 
-    const float depth = 1.0f;
+    constexpr float depth = 1.0f;
     glClearNamedFramebufferfv(m_shadowFramebuffer, GL_DEPTH, 0, &depth);
 
     glUseProgram(GetGPUShader(m_shadowMapShader).shaderProgram);

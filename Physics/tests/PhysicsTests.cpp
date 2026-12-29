@@ -47,7 +47,7 @@ bool NearlyEqual(const ezse::Vec3& a, const ezse::Vec3& b) {
 
 void TestRaycastSphere() {
     // A sphere of radius 1, five meters in front of the origin.
-    const ezse::Sphere sphere{.center = {0.0f, 0.0f, -5.0f}, .radius = 1.0f};
+    constexpr ezse::Sphere sphere{.center = {0.0f, 0.0f, -5.0f}, .radius = 1.0f};
     const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
 
     const std::optional<ezse::RaycastHit> hit = ezse::RaycastSphere(ray, 100.0f, sphere);
@@ -73,7 +73,7 @@ void TestRaycastSphere() {
     Check(!ezse::RaycastSphere(beside, 100.0f, sphere),
           "RaycastSphere: a ray beside the sphere misses");
 
-    const ezse::Ray away{.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}};
+    constexpr ezse::Ray away{.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}};
     Check(!ezse::RaycastSphere(away, 100.0f, sphere),
           "RaycastSphere: a ray pointing away from the sphere misses");
 
@@ -93,7 +93,7 @@ void TestRaycastSphere() {
 
 void TestRaycastBox() {
     // A box of 2 x 4 x 2 meters, five meters in front of the origin.
-    const ezse::Box box{.center = {0.0f, 0.0f, -5.0f}, .halfExtents = {1.0f, 2.0f, 1.0f}};
+    constexpr ezse::Box box{.center = {0.0f, 0.0f, -5.0f}, .halfExtents = {1.0f, 2.0f, 1.0f}};
     const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
 
     const std::optional<ezse::RaycastHit> hit = ezse::RaycastBox(ray, 100.0f, box);
@@ -108,12 +108,12 @@ void TestRaycastBox() {
     }
 
     // The other faces: each normal points out of the face the ray enters through.
-    const ezse::Ray fromRight{.origin = {5.0f, 0.0f, -5.0f}, .direction = {-1.0f, 0.0f, 0.0f}};
+    constexpr ezse::Ray fromRight{.origin = {5.0f, 0.0f, -5.0f}, .direction = {-1.0f, 0.0f, 0.0f}};
     const std::optional<ezse::RaycastHit> rightHit = ezse::RaycastBox(fromRight, 100.0f, box);
     Check(rightHit && NearlyEqual(rightHit->distance, 4.0f) &&
               NearlyEqual(rightHit->normal, {1.0f, 0.0f, 0.0f}),
           "RaycastBox: from the right, the +x face with its normal");
-    const ezse::Ray fromAbove{.origin = {0.0f, 10.0f, -5.0f}, .direction = {0.0f, -1.0f, 0.0f}};
+    constexpr ezse::Ray fromAbove{.origin = {0.0f, 10.0f, -5.0f}, .direction = {0.0f, -1.0f, 0.0f}};
     const std::optional<ezse::RaycastHit> topHit = ezse::RaycastBox(fromAbove, 100.0f, box);
     Check(topHit && NearlyEqual(topHit->distance, 8.0f) &&
               NearlyEqual(topHit->normal, {0.0f, 1.0f, 0.0f}),
@@ -135,12 +135,12 @@ void TestRaycastBox() {
     Check(ezse::RaycastBox(onFacePlane, 100.0f, box).has_value(),
           "RaycastBox: a ray along the plane of a face touches the box");
 
-    const ezse::Ray away{.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}};
+    constexpr ezse::Ray away{.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}};
     Check(!ezse::RaycastBox(away, 100.0f, box), "RaycastBox: a ray pointing away misses");
 
     Check(!ezse::RaycastBox(ray, 3.0f, box), "RaycastBox: a box beyond maxDistance is not hit");
 
-    const ezse::Ray inside{.origin = {0.0f, 0.0f, -5.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    constexpr ezse::Ray inside{.origin = {0.0f, 0.0f, -5.0f}, .direction = {1.0f, 0.0f, 0.0f}};
     const std::optional<ezse::RaycastHit> insideHit = ezse::RaycastBox(inside, 100.0f, box);
     Check(insideHit && NearlyEqual(insideHit->distance, 0.0f) &&
               NearlyEqual(insideHit->point, inside.origin) &&
@@ -155,7 +155,7 @@ void TestRaycastRotatedBox() {
     const ezse::Box quarter{.center = {5.0f, 0.0f, 0.0f},
                             .halfExtents = {3.0f, 1.0f, 0.5f},
                             .rotation = ezse::AxisAngle(ezse::Vec3::Up, c_quarterTurn)};
-    const ezse::Ray alongX{.origin = {0.0f, 0.0f, 0.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    constexpr ezse::Ray alongX{.origin = {0.0f, 0.0f, 0.0f}, .direction = {1.0f, 0.0f, 0.0f}};
     const std::optional<ezse::RaycastHit> hit = ezse::RaycastBox(alongX, 100.0f, quarter);
     Check(hit && NearlyEqual(hit->distance, 4.5f) && NearlyEqual(hit->point, {4.5f, 0.0f, 0.0f}),
           "RaycastBox: after a quarter turn, the ray meets another side of the box");
@@ -188,7 +188,7 @@ void TestRaycastRotatedBox() {
     Check(!ezse::RaycastBox(downBesideWall, 100.0f, wall),
           "RaycastBox: a rotated wall is not hit in the empty space around it");
 
-    const ezse::Ray inside{.origin = {5.0f, 0.0f, -5.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    constexpr ezse::Ray inside{.origin = {5.0f, 0.0f, -5.0f}, .direction = {1.0f, 0.0f, 0.0f}};
     const std::optional<ezse::RaycastHit> insideHit = ezse::RaycastBox(inside, 100.0f, wall);
     Check(insideHit && insideHit->distance == 0.0f &&
               NearlyEqual(insideHit->point, inside.origin) &&
@@ -197,7 +197,7 @@ void TestRaycastRotatedBox() {
 
     // Turning the ray and the box together must turn the hit with them, and change nothing else.
     const ezse::Quat turn = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
-    const ezse::Box straight{.center = {1.0f, 2.0f, -1.0f}, .halfExtents = {1.0f, 2.0f, 0.5f}};
+    constexpr ezse::Box straight{.center = {1.0f, 2.0f, -1.0f}, .halfExtents = {1.0f, 2.0f, 0.5f}};
     const ezse::Box turned{.center = ezse::Rotate(turn, straight.center),
                            .halfExtents = straight.halfExtents,
                            .rotation = turn};
@@ -207,15 +207,17 @@ void TestRaycastRotatedBox() {
     for (int x = -5; x <= 5; ++x) {
         for (int y = -5; y <= 5; ++y) {
             // From in front of the box towards a grid of points that is wider than the box.
-            const ezse::Vec3 origin{-3.0f, 1.0f, 4.0f};
+            constexpr ezse::Vec3 origin{-3.0f, 1.0f, 4.0f};
             const ezse::Vec3 target =
                 straight.center +
                 ezse::Vec3{static_cast<float>(x) * 0.47f, static_cast<float>(y) * 0.73f, 0.0f};
             const ezse::Ray ray{.origin = origin, .direction = ezse::Normalize(target - origin)};
             const ezse::Ray turnedRay{.origin = ezse::Rotate(turn, ray.origin),
                                       .direction = ezse::Rotate(turn, ray.direction)};
-            const auto expected = ezse::RaycastBox(ray, 100.0f, straight);
-            const auto actual = ezse::RaycastBox(turnedRay, 100.0f, turned);
+            const std::optional<ezse::RaycastHit> expected =
+                ezse::RaycastBox(ray, 100.0f, straight);
+            const std::optional<ezse::RaycastHit> actual =
+                ezse::RaycastBox(turnedRay, 100.0f, turned);
             if (expected.has_value() != actual.has_value()) {
                 allSame = false;
             } else if (expected) {
@@ -235,7 +237,8 @@ void TestRaycastRotatedBox() {
 void TestRaycastCapsule() {
     // Upright, five meters in front of the origin: the core runs from y = -1 to 1, and the
     // capsule reaches from y = -1.5 to 1.5.
-    const ezse::Capsule capsule{.center = {0.0f, 0.0f, -5.0f}, .halfHeight = 1.0f, .radius = 0.5f};
+    constexpr ezse::Capsule capsule{
+        .center = {0.0f, 0.0f, -5.0f}, .halfHeight = 1.0f, .radius = 0.5f};
     const ezse::Ray ray{.origin = {0.0f, 0.0f, 0.0f}, .direction = ezse::Vec3::Forward};
 
     const std::optional<ezse::RaycastHit> hit = ezse::RaycastCapsule(ray, 100.0f, capsule);
@@ -284,7 +287,7 @@ void TestRaycastCapsule() {
     const ezse::Ray over{.origin = {0.0f, 1.6f, 0.0f}, .direction = ezse::Vec3::Forward};
     Check(!ezse::RaycastCapsule(over, 100.0f, capsule),
           "RaycastCapsule: a ray over the capsule misses");
-    const ezse::Ray away{.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}};
+    constexpr ezse::Ray away{.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}};
     Check(!ezse::RaycastCapsule(away, 100.0f, capsule),
           "RaycastCapsule: a ray pointing away misses");
 
@@ -340,7 +343,8 @@ void TestRaycastRotatedCapsule() {
 
     // Turning the rays and the capsule together may only turn the hits, as for the box.
     const ezse::Quat turn = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
-    const ezse::Capsule straight{.center = {1.0f, 2.0f, -1.0f}, .halfHeight = 1.5f, .radius = 0.6f};
+    constexpr ezse::Capsule straight{
+        .center = {1.0f, 2.0f, -1.0f}, .halfHeight = 1.5f, .radius = 0.6f};
     const ezse::Capsule turned{.center = ezse::Rotate(turn, straight.center),
                                .halfHeight = straight.halfHeight,
                                .radius = straight.radius,
@@ -351,15 +355,17 @@ void TestRaycastRotatedCapsule() {
     for (int x = -5; x <= 5; ++x) {
         for (int y = -5; y <= 5; ++y) {
             // From in front of the capsule towards a grid of points that is wider than it.
-            const ezse::Vec3 origin{-3.0f, 1.0f, 4.0f};
+            constexpr ezse::Vec3 origin{-3.0f, 1.0f, 4.0f};
             const ezse::Vec3 target =
                 straight.center +
                 ezse::Vec3{static_cast<float>(x) * 0.3f, static_cast<float>(y) * 0.45f, 0.0f};
             const ezse::Ray ray{.origin = origin, .direction = ezse::Normalize(target - origin)};
             const ezse::Ray turnedRay{.origin = ezse::Rotate(turn, ray.origin),
                                       .direction = ezse::Rotate(turn, ray.direction)};
-            const auto expected = ezse::RaycastCapsule(ray, 100.0f, straight);
-            const auto actual = ezse::RaycastCapsule(turnedRay, 100.0f, turned);
+            const std::optional<ezse::RaycastHit> expected =
+                ezse::RaycastCapsule(ray, 100.0f, straight);
+            const std::optional<ezse::RaycastHit> actual =
+                ezse::RaycastCapsule(turnedRay, 100.0f, turned);
             if (expected.has_value() != actual.has_value()) {
                 allSame = false;
             } else if (expected) {
@@ -481,7 +487,7 @@ void TestSpatialHashRemove() {
     hash.Insert(0, BoxAround({1.0f, 1.0f, 1.0f}, 0.5f));
     hash.Insert(1, BoxAround({2.0f, 1.0f, 1.0f}, 0.5f));
     hash.Insert(2, BoxAround({3.0f, 1.0f, 1.0f}, 0.5f));
-    const ezse::Aabb cell{.min = {0.0f, 0.0f, 0.0f}, .max = {4.0f, 4.0f, 4.0f}};
+    constexpr ezse::Aabb cell{.min = {0.0f, 0.0f, 0.0f}, .max = {4.0f, 4.0f, 4.0f}};
 
     hash.Remove(1);
     Check(SortedQuery(hash, cell) == Ids{0, 2},
@@ -514,7 +520,7 @@ void TestSpatialHashIds() {
 Ids WalkIds(const ezse::SpatialHash& hash, const ezse::Ray& ray, float maxDistance) {
     Ids ids;
     ezse::SpatialHash::RayWalk walk = hash.WalkRay(ray, maxDistance);
-    while (const auto cell = walk.Next()) {
+    while (const std::optional<std::span<const std::uint32_t>> cell = walk.Next()) {
         ids.insert(ids.end(), cell->begin(), cell->end());
     }
     return ids;
@@ -566,7 +572,7 @@ void TestRayWalkDiagonal() {
     hash.Insert(3, BoxInCell(2, 1, 0));
     hash.Insert(8, BoxInCell(0, 1, 0));
     hash.Insert(9, BoxInCell(2, 0, 0));
-    const ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {0.8f, 0.6f, 0.0f}};
+    constexpr ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {0.8f, 0.6f, 0.0f}};
     Check(WalkIds(hash, ray, 10.0f) == Ids{0, 1, 2, 3},
           "RayWalk: a diagonal ray gives the cells on its path, and not those beside it");
     Check(WalkIds(hash, ray, 6.0f) == Ids{0, 1, 2},
@@ -580,14 +586,14 @@ void TestRayWalkDiagonal() {
     mirrored.Insert(3, BoxInCell(-3, -2, -1));
     mirrored.Insert(8, BoxInCell(-1, -2, -1));
     mirrored.Insert(9, BoxInCell(-3, -1, -1));
-    const ezse::Ray back{.origin = {-1.0f, -1.0f, -1.0f}, .direction = {-0.8f, -0.6f, 0.0f}};
+    constexpr ezse::Ray back{.origin = {-1.0f, -1.0f, -1.0f}, .direction = {-0.8f, -0.6f, 0.0f}};
     Check(WalkIds(mirrored, back, 10.0f) == Ids{0, 1, 2, 3},
           "RayWalk: a diagonal ray works the same in the negative direction");
 }
 
 void TestRayWalkEdges() {
     ezse::SpatialHash hash(4.0f);
-    const ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    constexpr ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {1.0f, 0.0f, 0.0f}};
     Check(WalkIds(hash, ray, 100.0f).empty(), "RayWalk: an empty hash gives nothing");
 
     hash.Insert(0, BoxInCell(0, 0, 0));
@@ -600,7 +606,7 @@ void TestRayWalkEdges() {
           "RayWalk: a ray that ends exactly where a cell starts gives it");
 
     // x = 4 belongs to cell 1, but a ray to the left leaves it at once.
-    const ezse::Ray onBoundary{.origin = {4.0f, 1.0f, 1.0f}, .direction = {-1.0f, 0.0f, 0.0f}};
+    constexpr ezse::Ray onBoundary{.origin = {4.0f, 1.0f, 1.0f}, .direction = {-1.0f, 0.0f, 0.0f}};
     Check(WalkIds(hash, onBoundary, 0.0f) == Ids{1, 0},
           "RayWalk: from a boundary in the negative direction, the next cell starts at 0");
 
@@ -626,12 +632,12 @@ void TestRayWalkClipTo() {
     for (int x = 0; x < 4; ++x) {
         hash.Insert(static_cast<std::uint32_t>(x), BoxInCell(x, 0, 0));
     }
-    const ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {1.0f, 0.0f, 0.0f}};
+    constexpr ezse::Ray ray{.origin = {1.0f, 1.0f, 1.0f}, .direction = {1.0f, 0.0f, 0.0f}};
 
     ezse::SpatialHash::RayWalk walk = hash.WalkRay(ray, 100.0f);
     walk.Next();
     walk.ClipTo(5.0f);
-    const auto second = walk.Next();
+    const std::optional<std::span<const std::uint32_t>> second = walk.Next();
     Check(second && second->front() == 1,
           "RayWalk: after ClipTo, a cell that starts before the new end still comes");
     Check(!walk.Next(), "RayWalk: after ClipTo, a cell that starts beyond the new end does not");
@@ -675,7 +681,7 @@ void TestRayWalkManyDirections() {
         }
     }
 
-    const ezse::Vec3 origin{0.3f, -0.7f, 1.1f};
+    constexpr ezse::Vec3 origin{0.3f, -0.7f, 1.1f};
     constexpr float c_maxDistance = 14.0f; // stays inside the block
     bool allPointsFound = true;
     bool allCellsMet = true;
@@ -797,13 +803,14 @@ void TestComputeBounds() {
 
 void TestCoreSupport() {
     // The core of a sphere is its center, in every direction.
-    const ezse::Sphere sphere{.center = {1.0f, 2.0f, 3.0f}, .radius = 0.5f};
+    constexpr ezse::Sphere sphere{.center = {1.0f, 2.0f, 3.0f}, .radius = 0.5f};
     Check(NearlyEqual(ezse::CoreSupport(sphere, {1.0f, -2.0f, 3.0f}), sphere.center) &&
               NearlyEqual(ezse::CoreSupport(sphere, {0.0f, 0.0f, 0.0f}), sphere.center),
           "CoreSupport: the core of a sphere is its center");
 
     // An upright capsule: the end of its core on the side the direction points to.
-    const ezse::Capsule upright{.center = {1.0f, 2.0f, 3.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Capsule upright{
+        .center = {1.0f, 2.0f, 3.0f}, .halfHeight = 0.6f, .radius = 0.3f};
     Check(NearlyEqual(ezse::CoreSupport(upright, ezse::Vec3::Up), {1.0f, 2.6f, 3.0f}) &&
               NearlyEqual(ezse::CoreSupport(upright, ezse::Vec3::Down), {1.0f, 1.4f, 3.0f}),
           "CoreSupport: an upright capsule gives the top or bottom end of its core");
@@ -821,7 +828,7 @@ void TestCoreSupport() {
           "CoreSupport: a capsule lying along X gives an end on X");
 
     // A box: the corner with the sign of the direction on each axis.
-    const ezse::Box box{.center = {1.0f, 2.0f, 3.0f}, .halfExtents = {0.5f, 1.0f, 2.0f}};
+    constexpr ezse::Box box{.center = {1.0f, 2.0f, 3.0f}, .halfExtents = {0.5f, 1.0f, 2.0f}};
     Check(NearlyEqual(ezse::CoreSupport(box, {1.0f, -2.0f, 3.0f}), {1.5f, 1.0f, 5.0f}),
           "CoreSupport: a box gives the corner on the side of the direction on each axis");
     Check(NearlyEqual(ezse::CoreSupport(box, {100.0f, -200.0f, 300.0f}), {1.5f, 1.0f, 5.0f}),
@@ -901,16 +908,16 @@ bool IsWeightedSum(const ezse::ClosestToOrigin& closest, const std::vector<ezse:
 
 void TestClosestOnSegment() {
     // The origin projects onto the middle of the segment.
-    const ezse::Vec3 left{-2.0f, 1.0f, 0.0f};
-    const ezse::Vec3 right{2.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 left{-2.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 right{2.0f, 1.0f, 0.0f};
     const ezse::ClosestToOrigin middle = ezse::ClosestOnSegment(left, right);
     Check(NearlyEqual(middle.point, {0.0f, 1.0f, 0.0f}) && NearlyEqual(middle.weights[0], 0.5f) &&
               NearlyEqual(middle.weights[1], 0.5f) && IsWeightedSum(middle, {left, right}),
           "ClosestOnSegment: inside the segment, both ends weigh in");
 
     // The origin projects before a or past b: that end, with weight 1.
-    const ezse::Vec3 nearEnd{1.0f, 1.0f, 0.0f};
-    const ezse::Vec3 farEnd{3.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 nearEnd{1.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 farEnd{3.0f, 1.0f, 0.0f};
     const ezse::ClosestToOrigin beforeA = ezse::ClosestOnSegment(nearEnd, farEnd);
     Check(NearlyEqual(beforeA.point, nearEnd) && beforeA.weights[0] == 1.0f &&
               beforeA.weights[1] == 0.0f,
@@ -920,8 +927,8 @@ void TestClosestOnSegment() {
           "ClosestOnSegment: past b, the point is b with weight 1");
 
     // A slanted segment: the point is the weighted sum and the line to it is at right angles.
-    const ezse::Vec3 a{1.0f, 2.0f, -3.0f};
-    const ezse::Vec3 b{-2.0f, 0.5f, 1.0f};
+    constexpr ezse::Vec3 a{1.0f, 2.0f, -3.0f};
+    constexpr ezse::Vec3 b{-2.0f, 0.5f, 1.0f};
     const ezse::ClosestToOrigin slanted = ezse::ClosestOnSegment(a, b);
     Check(IsWeightedSum(slanted, {a, b}) && slanted.weights[0] > 0.0f &&
               slanted.weights[1] > 0.0f && NearlyEqual(ezse::Dot(slanted.point, b - a), 0.0f),
@@ -1018,9 +1025,9 @@ void TestClosestOnTriangle() {
           "ClosestOnTriangle: in 27 slanted triangles, no point of the triangle lies closer");
 
     // Flat triangles: on a line, with two vertices at the same place, or all three.
-    const ezse::Vec3 left{-1.0f, 1.0f, 0.0f};
-    const ezse::Vec3 middle{0.0f, 1.0f, 0.0f};
-    const ezse::Vec3 right{1.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 left{-1.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 middle{0.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 right{1.0f, 1.0f, 0.0f};
     const ezse::ClosestToOrigin onALine = ezse::ClosestOnTriangle(left, right, middle);
     Check(NearlyEqual(onALine.point, middle) && IsWeightedSum(onALine, {left, right, middle}),
           "ClosestOnTriangle: three vertices on a line are a segment");
@@ -1034,10 +1041,10 @@ void TestClosestOnTriangle() {
 
 void TestClosestOnTetrahedron() {
     // Below its base, the closest point is on that face, and the top gets weight 0.
-    const ezse::Vec3 a{-0.5f, 1.0f, -0.5f};
-    const ezse::Vec3 b{1.5f, 1.0f, -0.5f};
-    const ezse::Vec3 c{-0.5f, 1.0f, 1.5f};
-    const ezse::Vec3 top{0.0f, 3.0f, 0.0f};
+    constexpr ezse::Vec3 a{-0.5f, 1.0f, -0.5f};
+    constexpr ezse::Vec3 b{1.5f, 1.0f, -0.5f};
+    constexpr ezse::Vec3 c{-0.5f, 1.0f, 1.5f};
+    constexpr ezse::Vec3 top{0.0f, 3.0f, 0.0f};
     const ezse::ClosestToOrigin base = ezse::ClosestOnTetrahedron(a, b, c, top);
     Check(NearlyEqual(base.point, {0.0f, 1.0f, 0.0f}) && NearlyEqual(base.weights[0], 0.5f) &&
               NearlyEqual(base.weights[1], 0.25f) && NearlyEqual(base.weights[2], 0.25f) &&
@@ -1049,10 +1056,10 @@ void TestClosestOnTetrahedron() {
           "ClosestOnTetrahedron: the same with the vertices in another order");
 
     // Around the origin: the origin itself, with all four weights above 0.
-    const ezse::Vec3 p{-1.0f, -1.0f, -1.0f};
-    const ezse::Vec3 q{3.0f, -1.0f, -1.0f};
-    const ezse::Vec3 r{-1.0f, 3.0f, -1.0f};
-    const ezse::Vec3 s{-1.0f, -1.0f, 3.0f};
+    constexpr ezse::Vec3 p{-1.0f, -1.0f, -1.0f};
+    constexpr ezse::Vec3 q{3.0f, -1.0f, -1.0f};
+    constexpr ezse::Vec3 r{-1.0f, 3.0f, -1.0f};
+    constexpr ezse::Vec3 s{-1.0f, -1.0f, 3.0f};
     const ezse::ClosestToOrigin inside = ezse::ClosestOnTetrahedron(p, q, r, s);
     bool quarters = true;
     for (const float weight : inside.weights) {
@@ -1111,10 +1118,10 @@ void TestClosestOnTetrahedron() {
           "ClosestOnTetrahedron: those places are a mix of inside and outside");
 
     // Flat: four vertices in one plane, or all at the same place.
-    const ezse::Vec3 f0{-1.0f, 1.0f, -1.0f};
-    const ezse::Vec3 f1{1.0f, 1.0f, -1.0f};
-    const ezse::Vec3 f2{-1.0f, 1.0f, 1.0f};
-    const ezse::Vec3 f3{1.0f, 1.0f, 1.0f};
+    constexpr ezse::Vec3 f0{-1.0f, 1.0f, -1.0f};
+    constexpr ezse::Vec3 f1{1.0f, 1.0f, -1.0f};
+    constexpr ezse::Vec3 f2{-1.0f, 1.0f, 1.0f};
+    constexpr ezse::Vec3 f3{1.0f, 1.0f, 1.0f};
     const ezse::ClosestToOrigin flat = ezse::ClosestOnTetrahedron(f0, f1, f2, f3);
     Check(NearlyEqual(flat.point, {0.0f, 1.0f, 0.0f}) && IsWeightedSum(flat, {f0, f1, f2, f3}),
           "ClosestOnTetrahedron: four vertices in one plane are a flat shape");
@@ -1160,8 +1167,8 @@ ezse::Vec3 CapsuleEnd(const ezse::Capsule& capsule, float side) {
 void TestComputeCoreDistance() {
     // The core of a sphere is its center: GJK has the answer at once, and one more support point
     // confirms it.
-    const ezse::Sphere a{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
-    const ezse::Sphere b{.center = {0.0f, 2.0f, 0.0f}, .radius = 0.5f};
+    constexpr ezse::Sphere a{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
+    constexpr ezse::Sphere b{.center = {0.0f, 2.0f, 0.0f}, .radius = 0.5f};
     const std::optional<ezse::CoreDistance> centers = ezse::ComputeCoreDistance(a, b);
     Check(centers && NearlyEqual(centers->pointA, a.center) &&
               NearlyEqual(centers->pointB, b.center),
@@ -1172,11 +1179,12 @@ void TestComputeCoreDistance() {
     // Touching or overlapping cores give no answer.
     Check(!ezse::ComputeCoreDistance(a, ezse::Sphere{.center = a.center, .radius = 0.2f}),
           "ComputeCoreDistance: two cores at the same place touch: no answer");
-    const ezse::Box box{.center = {1.0f, 2.0f, 3.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    constexpr ezse::Box box{.center = {1.0f, 2.0f, 3.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
     const ezse::Capsule through{.center = box.center, .halfHeight = 2.0f, .radius = 0.3f};
     Check(!ezse::ComputeCoreDistance(through, box),
           "ComputeCoreDistance: a core straight through a box overlaps it: no answer");
-    const ezse::Capsule onFace{.center = {1.0f, 3.6f, 3.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Capsule onFace{
+        .center = {1.0f, 3.6f, 3.0f}, .halfHeight = 0.6f, .radius = 0.3f};
     Check(!ezse::ComputeCoreDistance(onFace, box),
           "ComputeCoreDistance: a core that ends on a face touches it: no answer");
 
@@ -1235,8 +1243,8 @@ void TestComputeCoreDistance() {
 
 void TestComputeDistance() {
     // Two spheres, exact: the surfaces lie a radius from the centers, towards each other.
-    const ezse::Sphere bigSphere{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
-    const ezse::Sphere smallSphere{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
+    constexpr ezse::Sphere bigSphere{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
+    constexpr ezse::Sphere smallSphere{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
     const std::optional<ezse::ShapeDistance> spheres =
         ezse::ComputeDistance(bigSphere, smallSphere);
     Check(spheres && NearlyEqual(spheres->distance, 3.5f) &&
@@ -1246,8 +1254,8 @@ void TestComputeDistance() {
           "ComputeDistance: two spheres, with the points on their surfaces and the normal to a");
 
     // A capsule above a box, nearest to its top face, an edge and a corner.
-    const ezse::Box box{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
-    const ezse::Capsule aboveFace{
+    constexpr ezse::Box box{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    constexpr ezse::Capsule aboveFace{
         .center = {0.2f, 3.0f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
     const std::optional<ezse::ShapeDistance> face = ezse::ComputeDistance(aboveFace, box);
     Check(face && NearlyEqual(face->distance, 1.1f, 0.001f) &&
@@ -1272,7 +1280,7 @@ void TestComputeDistance() {
               NearlyEqual(edge->pointA, edge->pointB + edge->normal * edge->distance, 0.001f),
           "ComputeDistance: a capsule lying beside an edge of a box");
 
-    const ezse::Capsule aboveCorner{
+    constexpr ezse::Capsule aboveCorner{
         .center = {2.0f, 3.0f, 2.0f}, .halfHeight = 0.6f, .radius = 0.3f};
     const std::optional<ezse::ShapeDistance> corner = ezse::ComputeDistance(aboveCorner, box);
     const ezse::Vec3 toBottom = ezse::Vec3{2.0f, 2.4f, 2.0f} - ezse::Vec3{1.0f, 1.0f, 1.0f};
@@ -1285,8 +1293,8 @@ void TestComputeDistance() {
         "ComputeDistance: a capsule above a corner of a box");
 
     // Side by side and partly level: the points lie across from each other where both reach.
-    const ezse::Capsule left{.center = {0.0f, 0.0f, 0.0f}, .halfHeight = 0.6f, .radius = 0.3f};
-    const ezse::Capsule right{.center = {2.0f, 0.4f, 0.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Capsule left{.center = {0.0f, 0.0f, 0.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Capsule right{.center = {2.0f, 0.4f, 0.0f}, .halfHeight = 0.6f, .radius = 0.3f};
     const std::optional<ezse::ShapeDistance> parallel = ezse::ComputeDistance(left, right);
     Check(parallel && NearlyEqual(parallel->distance, 1.4f, 0.001f) &&
               NearlyEqual(parallel->normal, {-1.0f, 0.0f, 0.0f}, 0.001f) &&
@@ -1305,7 +1313,8 @@ void TestComputeDistance() {
               NearlyEqual(spheresIn->pointA, {0.5f, 0.0f, 0.0f}) &&
               NearlyEqual(spheresIn->pointB, {1.0f, 0.0f, 0.0f}),
           "ComputeDistance: two spheres 0.5 into each other, the points past each other");
-    const ezse::Capsule sunken{.center = {0.2f, 1.8f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Capsule sunken{
+        .center = {0.2f, 1.8f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
     const std::optional<ezse::ShapeDistance> shallow = ezse::ComputeDistance(sunken, box);
     Check(shallow && NearlyEqual(shallow->distance, -0.1f, 0.001f) &&
               NearlyEqual(shallow->normal, ezse::Vec3::Up, 0.001f) &&
@@ -1326,7 +1335,7 @@ void TestComputeDistance() {
           "ComputeDistance: with a and b swapped, the normal turns and the points swap");
 
     // Far from the origin the same, within what a float can tell apart there.
-    const ezse::Vec3 farAway{10000.0f, -5000.0f, 20000.0f};
+    constexpr ezse::Vec3 farAway{10000.0f, -5000.0f, 20000.0f};
     const std::optional<ezse::ShapeDistance> farCorner = ezse::ComputeDistance(
         ezse::Capsule{.center = aboveCorner.center + farAway, .halfHeight = 0.6f, .radius = 0.3f},
         ezse::Box{.center = farAway, .halfExtents = box.halfExtents});
@@ -1344,8 +1353,8 @@ float CoreGap(const ezse::Shape& a, const ezse::Shape& b) {
 
 void TestCastCores() {
     // A sphere straight at a sphere: it stops where they touch, never past it.
-    const ezse::Sphere ball{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
-    const ezse::Sphere target{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
+    constexpr ezse::Sphere ball{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
+    constexpr ezse::Sphere target{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f};
     const std::optional<ezse::CoreCast> headOn =
         ezse::CastCores(ball, ezse::Vec3::Right, 10.0f, target);
     Check(headOn && NearlyEqual(headOn->distance, 3.5f, 0.001f) && headOn->distance <= 3.5f &&
@@ -1354,7 +1363,7 @@ void TestCastCores() {
           "CastCores: a sphere at a sphere stops where they touch, with a moved along");
 
     // Off center: the centers touch at 1.5 apart, 0.9 of it across the way.
-    const ezse::Sphere high{.center = {0.0f, 0.9f, 0.0f}, .radius = 0.5f};
+    constexpr ezse::Sphere high{.center = {0.0f, 0.9f, 0.0f}, .radius = 0.5f};
     const std::optional<ezse::CoreCast> offCenter =
         ezse::CastCores(high, ezse::Vec3::Right, 10.0f, target);
     Check(offCenter && NearlyEqual(offCenter->distance, 3.8f, 0.001f),
@@ -1371,8 +1380,9 @@ void TestCastCores() {
           "CastCores: a hit within maxDistance is a hit");
 
     // A capsule onto the face, an edge and a corner of a box.
-    const ezse::Box box{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
-    const ezse::Capsule falling{.center = {0.2f, 5.0f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Box box{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    constexpr ezse::Capsule falling{
+        .center = {0.2f, 5.0f, -0.1f}, .halfHeight = 0.6f, .radius = 0.3f};
     const std::optional<ezse::CoreCast> face =
         ezse::CastCores(falling, {0.0f, -1.0f, 0.0f}, 10.0f, box);
     Check(face && NearlyEqual(face->distance, 3.1f, 0.001f) &&
@@ -1394,7 +1404,8 @@ void TestCastCores() {
           "CastCores: a lying capsule against an edge of a box");
 
     // Its bottom end 0.2 beside a corner on two axes, moving along the third.
-    const ezse::Capsule beside{.center = {1.2f, 1.8f, 5.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Capsule beside{
+        .center = {1.2f, 1.8f, 5.0f}, .halfHeight = 0.6f, .radius = 0.3f};
     const std::optional<ezse::CoreCast> corner =
         ezse::CastCores(beside, {0.0f, 0.0f, -1.0f}, 10.0f, box);
     Check(corner && NearlyEqual(corner->distance, 3.9f, 0.001f) &&
@@ -1402,7 +1413,7 @@ void TestCastCores() {
           "CastCores: a capsule against a corner of a box");
 
     // Grazing along the top edge of a box: 1 mm into the radius hits, 1 mm past it misses.
-    const ezse::Box ahead{.center = {5.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
+    constexpr ezse::Box ahead{.center = {5.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
     const std::optional<ezse::CoreCast> graze =
         ezse::CastCores(ezse::Sphere{.center = {0.0f, 1.499f, 0.0f}, .radius = 0.5f},
                         ezse::Vec3::Right, 10.0f, ahead);
@@ -1432,8 +1443,8 @@ void TestCastCores() {
         .center = {0.5f, -0.25f, 1.0f},
         .halfExtents = {1.0f, 0.5f, 0.75f},
         .rotation = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f)};
-    const float radius = 0.3f;
-    const float maxDistance = 6.0f;
+    constexpr float radius = 0.3f;
+    constexpr float maxDistance = 6.0f;
     bool allRight = true;
     int hitCount = 0;
     int missCount = 0;
@@ -1500,7 +1511,7 @@ void TestRaycastShape() {
     Check(sphereHit && NearlyEqual(sphereHit->distance, 4.2f),
           "RaycastShape: a sphere is tested as a sphere");
 
-    const ezse::Shape box =
+    constexpr ezse::Shape box =
         ezse::Box{.center = {0.0f, 0.0f, -5.0f}, .halfExtents = {1.0f, 1.0f, 1.0f}};
     const std::optional<ezse::RaycastHit> boxHit = ezse::RaycastShape(ray, 100.0f, box);
     Check(boxHit && NearlyEqual(boxHit->distance, 4.0f), "RaycastShape: a box is tested as a box");
@@ -1580,7 +1591,7 @@ void TestSceneRotatedBox() {
     // without the turn, so the scene only finds it there with the right bounds.
     ezse::PhysicsScene scene(4.0f);
     const ezse::Quat eighth = ezse::AxisAngle(ezse::Vec3::Up, c_quarterTurn / 2.0f);
-    const ezse::Box straight{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {10.0f, 1.5f, 0.1f}};
+    constexpr ezse::Box straight{.center = {0.0f, 0.0f, 0.0f}, .halfExtents = {10.0f, 1.5f, 0.1f}};
     ezse::Box wall = straight;
     wall.rotation = eighth;
     const ezse::ShapeId id = scene.AddShape(ezse::Entity{1}, wall);
@@ -1625,7 +1636,7 @@ void TestSceneCapsule() {
 void TestSceneFilter() {
     // The shooter has two shapes, such as a body and a head.
     ezse::PhysicsScene scene(4.0f);
-    const ezse::Entity shooter{1};
+    constexpr ezse::Entity shooter{1};
     scene.AddShape(shooter, ezse::Sphere{.center = c_alongX.origin, .radius = 0.5f});
     scene.AddShape(shooter, SmallBox(3.0f));
     const ezse::ShapeId wall = scene.AddShape(ezse::Entity{2}, SmallBox(14.25f));
@@ -1755,7 +1766,8 @@ void TestSceneAgainstLoop() {
         std::optional<float> nearest;
         std::optional<float> ofHitEntity;
         for (const Item& item : items) {
-            const auto itemHit = ezse::RaycastShape(ray, maxDistance, item.shape);
+            const std::optional<ezse::RaycastHit> itemHit =
+                ezse::RaycastShape(ray, maxDistance, item.shape);
             if (!itemHit || item.entity == ignored) {
                 continue;
             }
@@ -1779,7 +1791,7 @@ void TestSceneAgainstLoop() {
         const ezse::Ray ray{.origin = randomPoint(), .direction = ezse::Normalize(randomPoint())};
         const float maxDistance = random(1.0f, 60.0f);
         allSame = allSame && sameAsLoop(ray, maxDistance, ezse::Entity{});
-        if (const auto hit = scene.Raycast(ray, maxDistance)) {
+        if (const std::optional<ezse::RaycastHit> hit = scene.Raycast(ray, maxDistance)) {
             ++hitCount;
             allFilteredSame = allFilteredSame && sameAsLoop(ray, maxDistance, hit->entity);
         } else {
@@ -1795,7 +1807,7 @@ void TestSceneAgainstLoop() {
 } // namespace
 
 void TestSceneShapeCast() {
-    const ezse::Sphere ball{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
+    constexpr ezse::Sphere ball{.center = {0.0f, 0.0f, 0.0f}, .radius = 0.5f};
     ezse::PhysicsScene empty(4.0f);
     Check(!empty.ShapeCast(ball, ezse::Vec3::Right, 10.0f), "ShapeCast: an empty scene has no hit");
 
@@ -1830,7 +1842,7 @@ void TestSceneShapeCast() {
     ezse::PhysicsScene ground(4.0f);
     ground.AddShape(ezse::Entity{2}, ezse::Box{.center = {0.0f, -0.05f, 0.0f},
                                                .halfExtents = {10.0f, 0.05f, 10.0f}});
-    const ezse::Capsule body{.center = {2.0f, 3.0f, 1.0f}, .halfHeight = 0.6f, .radius = 0.3f};
+    constexpr ezse::Capsule body{.center = {2.0f, 3.0f, 1.0f}, .halfHeight = 0.6f, .radius = 0.3f};
     const std::optional<ezse::RaycastHit> landed =
         ground.ShapeCast(body, {0.0f, -1.0f, 0.0f}, 10.0f);
     Check(landed && NearlyEqual(landed->distance, 2.1f, 0.001f) &&
@@ -1840,7 +1852,7 @@ void TestSceneShapeCast() {
 
     // Its own collider overlaps where it starts, as a character's does.
     ezse::PhysicsScene own(4.0f);
-    const ezse::Entity mover{1};
+    constexpr ezse::Entity mover{1};
     own.AddShape(mover, ezse::Sphere{.center = {0.3f, 0.0f, 0.0f}, .radius = 0.5f});
     own.AddShape(ezse::Entity{5}, ezse::Sphere{.center = {5.0f, 0.0f, 0.0f}, .radius = 1.0f});
     const std::optional<ezse::RaycastHit> startHit = own.ShapeCast(ball, ezse::Vec3::Right, 10.0f);
@@ -2009,7 +2021,7 @@ WalkResult Walk(const ezse::PhysicsScene& scene, const ezse::Vec3& center,
 
 void TestMoveCharacterFree() {
     const ezse::PhysicsScene empty(4.0f);
-    const ezse::Vec3 velocity{3.0f, -1.0f, 2.0f};
+    constexpr ezse::Vec3 velocity{3.0f, -1.0f, 2.0f};
     const ezse::CharacterMoveResult move =
         ezse::MoveCharacter(empty, MakeBody({}), velocity, false, 0.5f, {}, {});
     Check(NearlyEqual(move.movement, velocity * 0.5f) && NearlyEqual(move.velocity, velocity),
@@ -2019,7 +2031,7 @@ void TestMoveCharacterFree() {
 
 void TestMoveCharacterWall() {
     ezse::PhysicsScene scene(4.0f);
-    const ezse::Entity wall{2};
+    constexpr ezse::Entity wall{2};
     scene.AddShape(wall,
                    ezse::Box{.center = {2.0f, 0.0f, 0.0f}, .halfExtents = {1.0f, 5.0f, 20.0f}});
 
@@ -2081,8 +2093,8 @@ void TestMoveCharacterGround() {
 }
 
 void TestMoveCharacterSlope() {
-    const float degree = std::numbers::pi_v<float> / 180.0f;
-    const ezse::Vec3 velocity{3.0f, 0.0f, 0.0f};
+    constexpr float degree = std::numbers::pi_v<float> / 180.0f;
+    constexpr ezse::Vec3 velocity{3.0f, 0.0f, 0.0f};
 
     ezse::PhysicsScene down(4.0f);
     AddSlope(down, 0.0f, -30.0f * degree);
@@ -2128,8 +2140,8 @@ void TestMoveCharacterSlope() {
 }
 
 void TestMoveCharacterStep() {
-    const ezse::Vec3 start{0.0f, c_standingHeight, 0.0f};
-    const ezse::Vec3 velocity{3.0f, 0.0f, 0.0f};
+    constexpr ezse::Vec3 start{0.0f, c_standingHeight, 0.0f};
+    constexpr ezse::Vec3 velocity{3.0f, 0.0f, 0.0f};
 
     ezse::PhysicsScene low(4.0f);
     AddFloor(low);
@@ -2164,7 +2176,7 @@ void TestMoveCharacterStep() {
 
 // A step may not depend on how far a character moves in one tick.
 void TestMoveCharacterStepRates() {
-    const ezse::Vec3 start{0.0f, c_standingHeight, 0.0f};
+    constexpr ezse::Vec3 start{0.0f, c_standingHeight, 0.0f};
     bool allStepped = true;
     bool allBackDown = true;
     bool allBlocked = true;

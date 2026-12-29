@@ -192,24 +192,24 @@ void TestWorldMatrixPositionForward() {
 }
 
 void TestComponentDefaults() {
-    const ezse::Camera camera;
+    constexpr ezse::Camera camera;
     Check(std::abs(camera.fovY - std::numbers::pi_v<float> / 2.5f) < 0.0001f,
           "Camera: the default field of view is 72 degrees");
     Check(camera.nearPlane < camera.farPlane, "Camera: the near plane lies before the far plane");
 
-    const ezse::MeshRenderer meshRenderer;
+    constexpr ezse::MeshRenderer meshRenderer;
     Check(meshRenderer.mesh.id == 0 && meshRenderer.material.shader.id == 0 &&
               meshRenderer.material.texture.id == 0,
           "MeshRenderer: a default MeshRenderer has no mesh, shader or texture");
 
     // The defaults are the constants lit.frag had before materials.
-    const ezse::Material material;
+    constexpr ezse::Material material;
     Check(material.tint.x == 1.0f && material.tint.y == 1.0f && material.tint.z == 1.0f,
           "Material: the default tint is white");
     Check(material.shininess == 128.0f && material.specularStrength == 0.5f,
           "Material: the default shine is shininess 128 and strength 0.5");
 
-    const ezse::Light light;
+    constexpr ezse::Light light;
     Check(light.type == ezse::LightType::Directional, "Light: a default light is directional");
     Check(light.color.x == 1.0f && light.color.y == 1.0f && light.color.z == 1.0f &&
               light.intensity == 1.0f,
@@ -255,7 +255,7 @@ void TestDecodeImage() {
     Check(PixelIs(*image, 0, 1, 255, 0, 0, 255) && PixelIs(*image, 1, 1, 0, 255, 0, 255),
           "DecodeImage: the second row in memory is the top row of the file (red, green)");
 
-    const std::uint8_t notAnImage[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    constexpr std::uint8_t notAnImage[] = {1, 2, 3, 4, 5, 6, 7, 8};
     Check(!ezse::DecodeImage(notAnImage).has_value(),
           "DecodeImage: bytes that are not an image give nothing");
 }
@@ -596,13 +596,13 @@ void TestResourceCache() {
     Check(cache.Acquire("models/cube.obj").id == 0, "ResourceCache: an unknown key gives id 0");
     Check(cache.GetHandles().empty(), "ResourceCache: a new cache has no handles");
 
-    const ezse::MeshHandle cube{7};
+    constexpr ezse::MeshHandle cube{7};
     cache.Add("models/cube.obj", cube);
     Check(cache.GetKey(cube) == "models/cube.obj",
           "ResourceCache: GetKey gives the key of a handle");
     Check(cache.Acquire("models/cube.obj").id == 7, "ResourceCache: a known key gives its handle");
 
-    const ezse::MeshHandle monkey{9};
+    constexpr ezse::MeshHandle monkey{9};
     cache.Add("models/monkey.obj", monkey);
     Check(cache.GetHandles().size() == 2, "ResourceCache: GetHandles gives every handle");
 
@@ -678,7 +678,7 @@ void TestInterpolationHistory() {
           "TransformHistorySystem: an entity without interpolation gets no PreviousTransform");
 
     // A teleport after the copy of this tick: without a reset the next frames would blend.
-    const ezse::Transform teleported{.position = {100.0f, 0.0f, 0.0f}};
+    constexpr ezse::Transform teleported{.position = {100.0f, 0.0f, 0.0f}};
     world.GetComponent<ezse::Transform>(interpolated) = teleported;
     ezse::ResetInterpolation(world, interpolated);
     Check(SameTransform(world.GetComponent<ezse::PreviousTransform>(interpolated).transform,
@@ -701,7 +701,7 @@ bool NearlyEqual(const ezse::Transform& a, const ezse::Transform& b) {
 }
 
 void TestInterpolate() {
-    const ezse::Transform a{.position = {0.0f, 0.0f, 0.0f}, .scale = {1.0f, 1.0f, 1.0f}};
+    constexpr ezse::Transform a{.position = {0.0f, 0.0f, 0.0f}, .scale = {1.0f, 1.0f, 1.0f}};
     const ezse::Transform b{.position = {2.0f, 4.0f, -6.0f},
                             .rotation = ezse::FromEuler(ezse::Vec3{0.0f, quarterTurn, 0.0f}),
                             .scale = {3.0f, 3.0f, 3.0f}};
@@ -996,7 +996,7 @@ void TestWorldShape() {
         return true;
     };
     const ezse::Quat turn = ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
-    const ezse::Box straight{.center = {0.5f, -1.0f, 0.2f}, .halfExtents = {0.5f, 1.0f, 2.0f}};
+    constexpr ezse::Box straight{.center = {0.5f, -1.0f, 0.2f}, .halfExtents = {0.5f, 1.0f, 2.0f}};
     Check(
         fitsMesh(straight,
                  {.position = {1.0f, 2.0f, 3.0f}, .rotation = turn, .scale = {2.0f, -0.5f, 1.5f}}),
@@ -1022,7 +1022,7 @@ void TestPhysicsSyncSystem() {
                                              ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
                                              scene);
     const auto tick = [&world]() { world.Update(ezse::SystemPhase::Simulation, 1.0f / 30.0f); };
-    const ezse::Collider ball{.shape = ezse::Sphere{.radius = 1.0f}};
+    constexpr ezse::Collider ball{.shape = ezse::Sphere{.radius = 1.0f}};
 
     const ezse::Entity entity = world.CreateEntity();
     world.AddComponent(entity, ezse::Transform{});
@@ -1032,7 +1032,7 @@ void TestPhysicsSyncSystem() {
     Check(!HitBelow(scene, 0.0f),
           "PhysicsSync: a new Collider does not count before the next tick");
     tick();
-    const auto added = HitBelow(scene, 0.0f);
+    const std::optional<ezse::RaycastHit> added = HitBelow(scene, 0.0f);
     Check(added && added->entity == entity && NearlyEqual(added->distance, 9.0f),
           "PhysicsSync: a new Collider is hit from the next tick, with its entity");
 
@@ -1045,7 +1045,7 @@ void TestPhysicsSyncSystem() {
 
     world.GetComponent<ezse::Collider>(entity).shape = ezse::Box{.halfExtents = {1.0f, 3.0f, 1.0f}};
     tick();
-    const auto changed = HitBelow(scene, 20.0f);
+    const std::optional<ezse::RaycastHit> changed = HitBelow(scene, 20.0f);
     Check(changed && NearlyEqual(changed->distance, 7.0f),
           "PhysicsSync: another shape in the Collider counts from the next tick");
 
@@ -1074,12 +1074,12 @@ void TestPhysicsSyncSystem() {
     world.AddComponent(copy, ezse::Transform{.position = {-40.0f, 0.0f, 0.0f}});
     world.AddComponent(copy, ezse::Collider{world.GetComponent<ezse::Collider>(entity)});
     tick();
-    const auto copyHit = HitBelow(scene, -20.0f);
+    const std::optional<ezse::RaycastHit> copyHit = HitBelow(scene, -20.0f);
     Check(copyHit && copyHit->entity == copy && HitBelow(scene, 20.0f),
           "PhysicsSync: a copied Collider gets its own shape");
 
     world.DestroyEntity(entity);
-    const auto destroyedHit = HitBelow(scene, 20.0f);
+    const std::optional<ezse::RaycastHit> destroyedHit = HitBelow(scene, 20.0f);
     Check(destroyedHit && !world.IsAlive(destroyedHit->entity),
           "PhysicsSync: a destroyed entity can be hit until the next tick, and is not alive");
     tick();
@@ -1096,7 +1096,7 @@ void TestPhysicsSyncReuse() {
     world.AddSystem<ezse::PhysicsSyncSystem>(ezse::SimulationGroup::PreUpdate,
                                              ezse::MakeSignature<ezse::Transform, ezse::Collider>(),
                                              scene);
-    const ezse::Collider ball{.shape = ezse::Sphere{.radius = 1.0f}};
+    constexpr ezse::Collider ball{.shape = ezse::Sphere{.radius = 1.0f}};
     const ezse::Entity old = world.CreateEntity();
     world.AddComponent(old, ezse::Transform{});
     world.AddComponent(old, ball);
@@ -1110,7 +1110,7 @@ void TestPhysicsSyncReuse() {
 
     Check(next.id == old.id && !HitBelow(scene, 0.0f),
           "PhysicsSync reuse: the shape of the old entity is gone");
-    const auto hit = HitBelow(scene, 20.0f);
+    const std::optional<ezse::RaycastHit> hit = HitBelow(scene, 20.0f);
     Check(hit && hit->entity == next, "PhysicsSync reuse: a hit gives the new entity");
 }
 
@@ -1283,9 +1283,9 @@ void TestDebugDraw() {
         debugDraw.CollectVertices(vertices);
         return vertices.size();
     };
-    const ezse::Vec3 from{0.0f, 0.0f, 0.0f};
-    const ezse::Vec3 to{0.0f, 1.0f, 0.0f};
-    const ezse::Vec3 green{0.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 from{0.0f, 0.0f, 0.0f};
+    constexpr ezse::Vec3 to{0.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 green{0.0f, 1.0f, 0.0f};
 
     // A line from a tick stays until the next tick, also over frames without a tick.
     {
@@ -1342,8 +1342,8 @@ void TestDebugDraw() {
     // every edge changes only one coordinate (a diagonal would change two or three).
     {
         ezse::DebugDraw debugDraw{true};
-        const ezse::Vec3 center{1.0f, 2.0f, 3.0f};
-        const ezse::Vec3 halfExtents{0.5f, 1.0f, 2.0f};
+        constexpr ezse::Vec3 center{1.0f, 2.0f, 3.0f};
+        constexpr ezse::Vec3 halfExtents{0.5f, 1.0f, 2.0f};
         debugDraw.DrawBox(center, halfExtents, ezse::Quat{}, green);
         std::vector<ezse::LineVertex> vertices;
         debugDraw.CollectVertices(vertices);
@@ -1383,8 +1383,8 @@ void TestDebugDraw() {
 
     // A rotated box is the straight one with every end turned around the center.
     {
-        const ezse::Vec3 center{1.0f, 2.0f, 3.0f};
-        const ezse::Vec3 halfExtents{0.5f, 1.0f, 2.0f};
+        constexpr ezse::Vec3 center{1.0f, 2.0f, 3.0f};
+        constexpr ezse::Vec3 halfExtents{0.5f, 1.0f, 2.0f};
         const ezse::Quat rotation =
             ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
         ezse::DebugDraw straight{true};
@@ -1417,8 +1417,8 @@ void TestDebugDraw() {
     // planes XY, XZ or YZ through it.
     {
         ezse::DebugDraw debugDraw{true};
-        const ezse::Vec3 center{1.0f, 2.0f, 3.0f};
-        const float radius = 1.5f;
+        constexpr ezse::Vec3 center{1.0f, 2.0f, 3.0f};
+        constexpr float radius = 1.5f;
         debugDraw.DrawSphere(center, radius, green);
         std::vector<ezse::LineVertex> vertices;
         debugDraw.CollectVertices(vertices);
@@ -1441,9 +1441,9 @@ void TestDebugDraw() {
     // the radius from the core, and the half rings reach the radius past each end of the core.
     {
         ezse::DebugDraw debugDraw{true};
-        const ezse::Vec3 center{1.0f, 2.0f, 3.0f};
-        const float halfHeight = 0.8f;
-        const float radius = 0.5f;
+        constexpr ezse::Vec3 center{1.0f, 2.0f, 3.0f};
+        constexpr float halfHeight = 0.8f;
+        constexpr float radius = 0.5f;
         const ezse::Quat rotation =
             ezse::AxisAngle(ezse::Normalize(ezse::Vec3{1.0f, 2.0f, 3.0f}), 0.8f);
         debugDraw.DrawCapsule(center, halfHeight, radius, rotation, green, 0.5f);
@@ -1552,7 +1552,7 @@ struct CharacterTest {
 void TestCharacterFall() {
     CharacterTest test({0.0f, 100.0f, 0.0f});
     test.Step(1);
-    const float gravityPerTick = 9.81f / 60.0f;
+    constexpr float gravityPerTick = 9.81f / 60.0f;
     Check(std::abs(test.Velocity().y + gravityPerTick) < 0.001f &&
               std::abs(test.Position().y - (100.0f - gravityPerTick / 60.0f)) < 0.001f,
           "CharacterMovement: in the air, gravity speeds it up and moves it down");
@@ -1586,7 +1586,7 @@ void TestCharacterWalk() {
 
 void TestCharacterSlope() {
     // A slope of 30 degrees through the origin, rising along +X.
-    const float angle = std::numbers::pi_v<float> / 6.0f;
+    constexpr float angle = std::numbers::pi_v<float> / 6.0f;
     const ezse::Vec3 normal{-std::sin(angle), std::cos(angle), 0.0f};
     CharacterTest test({0.0f, 1.0f, 0.0f});
     test.AddBox(normal * -0.5f, {20.0f, 0.5f, 20.0f}, ezse::AxisAngle({0.0f, 0.0f, 1.0f}, angle));
@@ -1655,7 +1655,7 @@ void TestColliderDrawSystem() {
         return result;
     };
 
-    const ezse::Vec3 position{5.0f, 1.0f, -3.0f};
+    constexpr ezse::Vec3 position{5.0f, 1.0f, -3.0f};
     const ezse::Entity entity = world.CreateEntity();
     world.AddComponent(entity, ezse::Transform{.position = position, .scale = {2.0f, 2.0f, 2.0f}});
     system.SetEnabled(true);

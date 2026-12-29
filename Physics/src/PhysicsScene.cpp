@@ -62,13 +62,13 @@ std::optional<RaycastHit> PhysicsScene::Raycast(const Ray& ray, float maxDistanc
                                                 const QueryFilter& filter) const {
     std::optional<RaycastHit> nearest;
     SpatialHash::RayWalk rayWalk = m_hash.WalkRay(ray, maxDistance);
-    while (const auto ids = rayWalk.Next()) {
+    while (const std::optional<std::span<const std::uint32_t>> ids = rayWalk.Next()) {
         for (const std::uint32_t index : *ids) {
             const Slot& slot = m_slots[index];
             if (filter.ignoredEntity == slot.entity) {
                 continue;
             }
-            const auto hit = RaycastShape(ray, maxDistance, slot.shape);
+            const std::optional<RaycastHit> hit = RaycastShape(ray, maxDistance, slot.shape);
             if (hit && (!nearest || hit->distance < nearest->distance)) {
                 nearest = hit;
                 nearest->entity = slot.entity;

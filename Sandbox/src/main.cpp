@@ -190,7 +190,7 @@ void TickLogSystem::Update(ezse::World& world, float) {
     if (tick % m_ticksPerSecond != 0) {
         return;
     }
-    const float radiansToDegrees = 180.0f / std::numbers::pi_v<float>;
+    constexpr float radiansToDegrees = 180.0f / std::numbers::pi_v<float>;
     for (const ezse::Entity entity : GetEntities()) {
         const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
         // ToEuler gives the yaw between -180 and 180 degrees.
@@ -224,7 +224,7 @@ void DebugShapesSystem::Update(ezse::World& world, float) {
     // Z blue. On the floor between the monkey and the middle cube instead of at the origin, which
     // is at the height of the camera. Just above the floor (at y = -2.5), so the X and Z lines do
     // not fight with it for the depth.
-    const ezse::Vec3 origin{-1.0f, -2.49f, 1.5f};
+    constexpr ezse::Vec3 origin{-1.0f, -2.49f, 1.5f};
     m_debugDraw.DrawLine(origin, origin + ezse::Vec3::Right, {1.0f, 0.0f, 0.0f});
     m_debugDraw.DrawLine(origin, origin + ezse::Vec3::Up, {0.0f, 1.0f, 0.0f});
     m_debugDraw.DrawLine(origin, origin + ezse::Vec3::Back, {0.0f, 0.0f, 1.0f});
@@ -264,11 +264,11 @@ void RaycastSystem::Update(ezse::World& world, float) {
     if (m_debugUI.IsVisible() || !m_input.WasPressed(ezse::MouseButton::Left)) {
         return;
     }
-    const float maxDistance = 20.0f; // meters
-    const float duration = 5.0f;     // seconds
-    const ezse::Vec3 rayColor{1.0f, 1.0f, 0.0f};
-    const ezse::Vec3 hitColor{1.0f, 0.0f, 0.0f};
-    const ezse::Vec3 normalColor{0.0f, 1.0f, 1.0f};
+    constexpr float maxDistance = 20.0f; // meters
+    constexpr float duration = 5.0f;     // seconds
+    constexpr ezse::Vec3 rayColor{1.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 hitColor{1.0f, 0.0f, 0.0f};
+    constexpr ezse::Vec3 normalColor{0.0f, 1.0f, 1.0f};
 
     for (const ezse::Entity entity : GetEntities()) {
         const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
@@ -318,12 +318,12 @@ void ShapeCastSystem::Update(ezse::World& world, float) {
     if (m_debugUI.IsVisible() || !m_input.WasPressed(ezse::MouseButton::Right)) {
         return;
     }
-    const float maxDistance = 20.0f; // meters
-    const float duration = 5.0f;     // seconds
-    const ezse::Vec3 startColor{0.6f, 0.6f, 0.6f};
-    const ezse::Vec3 pathColor{1.0f, 1.0f, 0.0f};
-    const ezse::Vec3 hitColor{1.0f, 0.0f, 0.0f};
-    const ezse::Vec3 normalColor{0.0f, 1.0f, 1.0f};
+    constexpr float maxDistance = 20.0f; // meters
+    constexpr float duration = 5.0f;     // seconds
+    constexpr ezse::Vec3 startColor{0.6f, 0.6f, 0.6f};
+    constexpr ezse::Vec3 pathColor{1.0f, 1.0f, 0.0f};
+    constexpr ezse::Vec3 hitColor{1.0f, 0.0f, 0.0f};
+    constexpr ezse::Vec3 normalColor{0.0f, 1.0f, 1.0f};
 
     for (const ezse::Entity entity : GetEntities()) {
         const ezse::Transform& transform = world.GetComponent<ezse::Transform>(entity);
@@ -419,7 +419,7 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
     world.AddComponent(cube,
                        ezse::MeshRenderer{cubeMesh, {.shader = shader, .texture = checkerTexture}});
     // The size of the mesh of 1 meter.
-    const ezse::Collider cubeCollider{ezse::Box{.halfExtents = {0.5f, 0.5f, 0.5f}}};
+    constexpr ezse::Collider cubeCollider{ezse::Box{.halfExtents = {0.5f, 0.5f, 0.5f}}};
     world.AddComponent(cube, cubeCollider);
 
     // The monkey from the simulation gets its mesh, with the checkerboard to show her uvs.
@@ -469,7 +469,7 @@ void CreatePresentation(ezse::Engine& engine, ezse::Entity monkey) {
 
     // The sun: a white directional light, turned so it shines in the direction (-0.5, -1, -0.7),
     // like the light that Sandbox set by hand before.
-    const float degrees = std::numbers::pi_v<float> / 180.0f;
+    constexpr float degrees = std::numbers::pi_v<float> / 180.0f;
     const ezse::Entity sun = world.CreateEntity();
     world.AddComponent(sun, ezse::Transform{.rotation = ezse::FromEuler(ezse::Vec3{
                                                 -50.6f * degrees, 35.5f * degrees, 0.0f})});

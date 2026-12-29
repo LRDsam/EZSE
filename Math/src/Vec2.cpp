@@ -29,7 +29,7 @@ float Length(const Vec2& vec) {
 }
 
 Vec2 Normalize(const Vec2& vec) {
-    const float margin = 1e-6f;
+    constexpr float margin = 1e-6f;
     const float length = Length(vec);
     if (length < margin) {
         return Vec2{};

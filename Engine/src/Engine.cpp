@@ -298,7 +298,7 @@ void Engine::InitPresentation(const EngineDesc& desc) {
 }
 
 void Engine::RunWithWindow() {
-    auto framebufferSize = m_window->GetFramebufferSize();
+    FramebufferSize framebufferSize = m_window->GetFramebufferSize();
     m_renderer->SetViewport(framebufferSize.width, framebufferSize.height);
     auto lastFrame = std::chrono::steady_clock::now();
     // Time not yet simulated; whole ticks are taken out, the rest stays for the next frame.

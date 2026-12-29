@@ -79,7 +79,7 @@ Mat4 Inverse(const Mat4& mat) {
         det += mat.m[column][0] * cofactors[column][0];
     }
 
-    const float margin = 1e-6f;
+    constexpr float margin = 1e-6f;
     if (std::abs(det) < margin) {
         return Mat4{};
     }
